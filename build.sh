@@ -12,3 +12,4 @@ for name in cloud ink; do
 done
 tsc
 cp web/style.css web/index.html dist/
+cp ink/NotoSans-LICENSE dist/

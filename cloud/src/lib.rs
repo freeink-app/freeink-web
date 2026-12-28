@@ -1,9 +1,8 @@
-//! Read-only protocol 1 client for the disposable demo account.
+//! Read-only protocol 1 client. All secrets stay in the network worker.
 use freeink_sync::api::{Api, Http, Request};
 use freeink_sync::content::Part;
 use freeink_sync::crypto::Key;
 use freeink_sync::wire::{MANIFEST, PROTOCOL, Revision};
-use serde_json::Value;
 use uuid::Uuid;
 use wasm_bindgen::prelude::*;
 
@@ -29,71 +28,161 @@ impl Http for Net {
 pub struct Reader {
     api: Api<Net>,
     key: Key,
-    pages: Vec<Revision>,
+    revisions: std::collections::BTreeMap<(Uuid, Uuid), Revision>,
+    notes: Vec<(Uuid, Vec<Uuid>)>,
+    pdf: Option<freeink_sync::files::FileRef>,
 }
+use freeink_sync::{Error, content::put_pictures, crypto::PIECE, files::FileRef, wire::Digest};
+use serde_json::json;
 
-fn read(api: &mut Api<Net>, key: &Key, r: &Revision) -> Result<Value, JsError> {
+fn read(api: &mut Api<Net>, key: &Key, r: &Revision) -> Result<Part, Error> {
     let objects = r
         .body
         .iter()
-        .map(|&hash| api.get(hash))
+        .map(|&h| api.get(h))
         .collect::<Result<Vec<_>, _>>()?;
-    let part = Part::open(&objects, &key.of_note(r.note), r.note, r.part, r.rev)?;
-    Ok(part.doc)
+    Part::open(&objects, &key.of_note(r.note), r.note, r.part, r.rev)
+}
+
+fn file(api: &mut Api<Net>, f: &FileRef) -> Result<Vec<u8>, Error> {
+    let bad = Error::Damaged("file");
+    if f.size == 0
+        || f.size > 100 * 1024 * 1024
+        || !f.parts.is_empty()
+        || f.size.div_ceil(PIECE as u64) != f.objects.len() as u64
+    {
+        return Err(bad);
+    }
+    let key = Key::from_text(&f.key)?;
+    let mut bytes = Vec::with_capacity(f.size as usize);
+    // FileRef::pieces is crate-private. Protocol 1 numbers ordinary file chunks in big endian.
+    for (i, h) in f.objects.iter().enumerate() {
+        let mut place = b"file".to_vec();
+        place.extend((i as u32).to_be_bytes());
+        place.extend((f.objects.len() as u32).to_be_bytes());
+        let piece = key.open(&place, &api.get(*h)?)?;
+        if piece.len() != (f.size as usize - bytes.len()).min(PIECE) {
+            return Err(bad);
+        }
+        bytes.extend(piece)
+    }
+    Ok(bytes)
 }
 
 #[wasm_bindgen]
 impl Reader {
     #[wasm_bindgen(constructor)]
-    pub fn new() -> Result<Reader, JsError> {
+    pub fn new(user: &str, password: &str) -> Result<Reader, JsError> {
         let mut api = Api::new(Net, None);
         let [min, max] = api.server()?.protocol;
         if !(min..=max).contains(&PROTOCOL) {
-            return Err(JsError::new("Incompatible server"));
+            return Err(JsError::new("Version"));
         }
-        let access = api.sign_in("demo", "made-up-password", "Browser demo")?;
+        let access = api.sign_in(user, password, "FreeInk Web")?;
         Ok(Self {
             api,
             key: access.key,
-            pages: vec![],
+            revisions: Default::default(),
+            notes: vec![],
+            pdf: None,
         })
     }
-
-    pub fn titles(&mut self) -> Result<Vec<String>, JsError> {
-        let changes = self.api.changes(0)?;
-        // shortcut: the fixture fits one response, paginate and verify the digest in stage 1.
-        if changes.more {
-            return Err(JsError::new("Too many notes"));
+    pub fn logout(&mut self) -> Result<(), JsError> {
+        let session = self
+            .api
+            .account()?
+            .sessions
+            .into_iter()
+            .find(|s| s.current)
+            .ok_or_else(|| JsError::new("Session"))?;
+        self.api.end_session(session.id)?;
+        Ok(())
+    }
+    pub fn list(&mut self) -> Result<String, JsError> {
+        let mut after = 0;
+        let mut era = None;
+        loop {
+            let changes = self.api.changes(after)?;
+            if era.replace(changes.era).is_some_and(|v| v != changes.era)
+                || (changes.more && changes.seq <= after)
+            {
+                return Err(JsError::new("Changed"));
+            }
+            for r in changes.parts {
+                self.revisions.insert((r.note, r.part), r);
+            }
+            if !changes.more {
+                let mut digest = Digest::default();
+                for r in self.revisions.values() {
+                    digest.flip(r.rev)
+                }
+                if digest != changes.digest {
+                    return Err(JsError::new("Incomplete"));
+                }
+                break;
+            }
+            after = changes.seq;
         }
-        let mut titles = vec![];
-        for r in changes
-            .parts
-            .iter()
+        let mut list = vec![];
+        for r in self
+            .revisions
+            .values()
             .filter(|r| r.part == MANIFEST && !r.body.is_empty())
         {
-            let doc = read(&mut self.api, &self.key, r)?;
-            let first: Uuid = serde_json::from_value(doc["pages"][0].clone())?;
-            let page = changes
-                .parts
-                .iter()
-                .find(|p| p.note == r.note && p.part == first && !p.body.is_empty());
-            self.pages
-                .push(page.ok_or_else(|| JsError::new("Missing page"))?.clone());
-            titles.push(
-                doc["title"]
-                    .as_str()
-                    .ok_or_else(|| JsError::new("Missing title"))?
-                    .to_owned(),
-            );
+            let entry = read(&mut self.api, &self.key, r).ok().and_then(|part| {
+                let doc = part.doc;
+                let pages: Vec<Uuid> = serde_json::from_value(doc["pages"].clone()).ok()?;
+                let title = doc["title"].as_str()?;
+                if !(1..=2000).contains(&pages.len()) {
+                    return None;
+                }
+                let index = self.notes.len();
+                self.notes.push((r.note, pages));
+                Some(json!({
+                    "index": index,
+                    "title": title,
+                    "folder": doc["folder"].as_str(),
+                    "count": self.notes[index].1.len(),
+                    "word": !doc["word"].is_null()
+                }))
+            });
+            list.push(entry);
         }
-        Ok(titles)
+        Ok(serde_json::to_string(&list)?)
     }
-
-    pub fn open(&mut self, index: usize) -> Result<String, JsError> {
-        let page = self
-            .pages
-            .get(index)
-            .ok_or_else(|| JsError::new("Missing page"))?;
-        Ok(read(&mut self.api, &self.key, page)?.to_string())
+    pub fn open(&mut self, index: usize, page: usize) -> Result<String, JsError> {
+        let bad = || JsError::new("Missing");
+        let (note, pages) = self.notes.get(index).ok_or_else(bad)?;
+        let rev = self
+            .revisions
+            .get(&(*note, *pages.get(page).ok_or_else(bad)?))
+            .filter(|r| !r.body.is_empty())
+            .ok_or_else(bad)?;
+        let mut part = read(&mut self.api, &self.key, rev)?;
+        put_pictures(&mut part.doc, |id| {
+            file(
+                &mut self.api,
+                part.files.get(id).ok_or(Error::Damaged("picture"))?,
+            )
+        })?;
+        self.pdf = if part.doc["pdf"].is_null() {
+            None
+        } else {
+            let id = part.doc["pdf"]["file"].as_str().ok_or_else(bad)?;
+            Some(part.files.remove(id).ok_or_else(bad)?)
+        };
+        Ok(part.doc.to_string())
+    }
+    pub fn pdf_id(&self) -> Option<String> {
+        self.pdf
+            .as_ref()
+            .and_then(|f| f.objects.first())
+            .map(ToString::to_string)
+    }
+    pub fn pdf_bytes(&mut self) -> Result<Vec<u8>, JsError> {
+        Ok(file(
+            &mut self.api,
+            self.pdf.as_ref().ok_or_else(|| JsError::new("PDF"))?,
+        )?)
     }
 }

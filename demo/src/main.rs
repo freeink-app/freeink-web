@@ -47,45 +47,144 @@ fn seed(cloud: &Cloud) {
         })
         .unwrap();
     let caller = cloud.caller(&signed.token).unwrap();
-    let note = Uuid::new_v4();
-    let page = Uuid::new_v4();
-    let manifest =
-        json!({"title":"Bài tập", "pages":[page], "created":0, "word":null, "futureTitle":17});
-    let parts = [(page, fixture()), (MANIFEST, manifest)].map(|(part, doc)| {
-        let rev = Uuid::new_v4();
-        let objects =
-            Part::new(doc, Default::default(), 0).seal(&account.of_note(note), note, part, rev);
-        let body = objects
-            .iter()
-            .map(|bytes| {
-                let hash = Hash::of(bytes);
-                let path = cloud.config.new_file().unwrap();
-                fs::write(&path, bytes).unwrap();
-                cloud
-                    .add_object(&caller, hash, bytes.len() as u64, &path)
-                    .unwrap();
-                hash
-            })
+
+    let store = |bytes: &[u8]| {
+        let hash = Hash::of(bytes);
+        let path = cloud.config.new_file().unwrap();
+        fs::write(&path, bytes).unwrap();
+        cloud
+            .add_object(&caller, hash, bytes.len() as u64, &path)
+            .unwrap();
+        hash
+    };
+    let mut position = cloud.changes(&caller, 0).unwrap();
+    for n in 0..200 {
+        let note = Uuid::new_v4();
+        let pages: Vec<_> = (0..if n == 0 { 200 } else { 10 })
+            .map(|_| Uuid::new_v4())
             .collect();
-        PushPart {
-            part,
-            rev,
-            body,
-            files: vec![],
-            copy: false,
+        let title = match n {
+            0 => "Bài tập".to_owned(),
+            1 => "PDF".into(),
+            2 => "Word".into(),
+            3 => "Unknown".into(),
+            _ => format!("Note {n:03}"),
+        };
+        let mut manifest =
+            json!({"title":title,"pages":pages,"created":0,"folder":if n<4{"School"}else{"Home"}});
+        if n == 2 {
+            manifest["word"] = json!("sample.docx")
         }
-    });
-    cloud
-        .push(
-            &caller,
-            &Push {
-                note,
-                era: cloud.changes(&caller, 0).unwrap().era,
-                seen: 0,
-                parts: parts.into(),
-            },
+        let mut parts = vec![];
+        for (i, part) in pages.into_iter().chain([MANIFEST]).enumerate() {
+            let rev = Uuid::new_v4();
+            let mut files = std::collections::BTreeMap::new();
+            let mut doc = fixture();
+            if part == MANIFEST {
+                doc = manifest.clone()
+            } else if n == 1 && i == 0 {
+                let bytes = pdf_fixture();
+                let key = account.of_file(Hash::of(&bytes));
+                let chunks = bytes.chunks(freeink_sync::crypto::PIECE);
+                let count = chunks.len();
+                let objects = chunks
+                    .enumerate()
+                    .map(|(i, b)| {
+                        let mut place = b"file".to_vec();
+                        place.extend((i as u32).to_be_bytes());
+                        place.extend((count as u32).to_be_bytes());
+                        store(&key.seal(&place, b))
+                    })
+                    .collect();
+                files.insert(
+                    "sheet".into(),
+                    freeink_sync::files::FileRef {
+                        key: key.to_text(),
+                        size: bytes.len() as u64,
+                        objects,
+                        parts: vec![],
+                    },
+                );
+                doc = json!({"template":"blank","items":[],"pdf":{
+                    "file":"sheet","page":0,"height":1056,"parts":[
+                    {"left":0,"right":816,"top":0,"bottom":456,"at":0,"to":456},
+                    {"left":0,"right":816,"top":456,"bottom":456,"at":456,"to":556,"room":true},
+                    {"left":0,"right":816,"top":456,"bottom":956,"at":556,"to":1056}
+                ]}})
+            } else if n == 3 && i == 0 {
+                doc = json!({"items":[{"kind":"unknown"}],"template":"blank"})
+            } else if n != 0 || i > 0 {
+                let paper = [
+                    "blank",
+                    "ruled",
+                    "graph",
+                    "dots",
+                    "dark",
+                    "music",
+                    "narrow",
+                    "squares",
+                    "school",
+                    "isometric",
+                    "cornell",
+                    "darksquares",
+                ][i % 12];
+                doc = json!({"id":part,"template":paper,"landscape":i==1,"items":[
+                {"kind":"text","id":"t","x":80,"y":80,"text":format!("Tiếng Việt – Bài tập {}",i+1),"size":30,"color":if i%12==4||i%12==11{"#ffffff"}else{"#1556ba"}},
+                {"kind":"shape","id":"s","shape":"rect","x":110,"y":200,"x2":300,"y2":310,"color":"#1556ba"},
+                {"kind":"image","id":"i","src":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","x":350,"y":200,"w":64,"h":64}
+                ]})
+            }
+            let refs = files
+                .values()
+                .flat_map(|f| f.objects.iter().copied())
+                .collect();
+            let body = Part::new(doc, files, 0)
+                .seal(&account.of_note(note), note, part, rev)
+                .iter()
+                .map(|b| store(b))
+                .collect();
+            parts.push(PushPart {
+                part,
+                rev,
+                body,
+                files: refs,
+                copy: false,
+            });
+        }
+        position.seq = cloud
+            .push(
+                &caller,
+                &Push {
+                    note,
+                    era: position.era,
+                    seen: position.seq,
+                    parts,
+                },
+            )
+            .unwrap()
+            .seq;
+    }
+}
+
+fn pdf_fixture() -> Vec<u8> {
+    let mut pdf = String::from("%PDF-1.4\n");
+    let mut offsets = String::new();
+    let content = "1 0 0 rg 300 100 100 100 re f\n";
+    for (i,obj) in ["<< /Type /Catalog /Pages 2 0 R >>".into(),"<< /Type /Pages /Count 1 /Kids [3 0 R] >>".into(),"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Rotate 90 /Resources << >> /Contents 4 0 R >>".into(),format!("<< /Length {} >>\nstream\n{content}endstream",content.len())].iter().enumerate(){
+ offsets+=&format!("{:010} 00000 n \n",pdf.len());
+ pdf+=&format!("{} 0 obj\n{obj}\nendobj\n",i+1);
+ }
+    let size = 50 * 1024 * 1024;
+    let trailer = |pos| {
+        format!(
+            "xref\n0 5\n0000000000 65535 f \n{offsets}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n{pos}\n%%EOF\n"
         )
-        .unwrap();
+    };
+    let pos = size - trailer(size).len();
+    let mut bytes = pdf.into_bytes();
+    bytes.resize(pos, b' ');
+    bytes.extend(trailer(pos).bytes());
+    bytes
 }
 
 const CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
@@ -93,7 +192,10 @@ const CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; wor
 async fn restrict(req: Request, next: Next) -> Response {
     let path = req.uri().path();
     let login = req.method() == Method::POST && matches!(path, "/v1/kdf" | "/v1/sessions");
-    if req.method() != Method::GET && !login {
+    if req.method() != Method::GET
+        && !login
+        && !(req.method() == Method::DELETE && path.starts_with("/v1/sessions/"))
+    {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
     let mut response = next.run(req).await;
@@ -130,16 +232,19 @@ async fn main() {
     for name in [
         "index.html",
         "style.css",
+        "NotoSans-LICENSE",
         "app.js",
         "worker.js",
+        "render.js",
         "ink.js",
         "ink_bg.wasm",
         "cloud.js",
         "cloud_bg.wasm",
     ] {
-        let mime = match name.split_once('.').unwrap().1 {
+        let mime = match name.rsplit('.').next().unwrap() {
             "html" => "text/html; charset=utf-8",
             "css" => "text/css",
+            "NotoSans-LICENSE" => "text/plain",
             "wasm" => "application/wasm",
             _ => "text/javascript",
         };

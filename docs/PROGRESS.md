@@ -1,5 +1,7 @@
-# Stage 0
+# Stage 1 · 2026-12-29
 
-- Done: reviewed protocol and desktop 1.31.0, tested Wasm, three storage paths and pen rendering. The loopback demo signs in, reads one page and draws only in memory.
-- Chrome, Firefox and Playwright WebKit on macOS matched the desktop fixture. TypeScript alone drew different pixels. OPFS won large-file throughput. Browser-only edits cannot survive site data removal.
-- Next: owner review of the design, a real tablet test and CI on a private pull request. No stage 1 work without approval.
+Finished stages 0 and 1. Online reading, session controls, page rendering, language and theme passed local synthetic browser checks. See [measurements and limitations](DESIGN.md#4-reader). No deployment.
+
+Word uses the desktop notice. Both BetterOffice versions tested require native rendering. Revisit only with an upstream portable painter or a separate decision to maintain a fork. Real devices and the safety review remain open.
+
+Next is stage 2, online writing, only after owner approval. **Physical pen result missing.** Ask first for the stage-0 XP-Pen test, including OS, browser, pressure, tilt, buttons, hover, unwanted marks and lag.

@@ -3,7 +3,7 @@
     "types": [],
     "target": "ES2022",
     "module": "ES2022",
-    "lib": ["ES2022", "DOM", "ESNext.Disposable"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "ESNext.Disposable"],
     "rootDirs": ["web", "dist"],
     "rootDir": "web",
     "outDir": "dist",
