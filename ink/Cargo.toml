@@ -1,0 +1,16 @@
+[package]
+name = "web-ink"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde_json.workspace = true
+freeink-core.workspace = true
+freeink-render.workspace = true
+freeink-ink = { git = "https://github.com/freeink-app/freeink", rev = "67a3044bf93413326fb077a6f7d9b8405738fafd" }
+wasm-bindgen.workspace = true
+freeink-input = { git = "https://github.com/freeink-app/freeink", rev = "67a3044bf93413326fb077a6f7d9b8405738fafd" }

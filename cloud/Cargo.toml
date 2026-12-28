@@ -1,0 +1,15 @@
+[package]
+name = "web-cloud"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde_json.workspace = true
+freeink-sync.workspace = true
+uuid.workspace = true
+wasm-bindgen.workspace = true
+getrandom = { version = "=0.4.4", features = ["wasm_js"] }

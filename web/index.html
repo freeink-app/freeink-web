@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FreeInk · Pen test</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>FreeInk · Pen test</h1>
+      <p>
+        Only sign in on a computer you trust. Whoever runs this site or delivers
+        its pages could change the page to steal your password and read your
+        notes.
+      </p>
+      <p>
+        This local demo uses a made-up account. New ink stays on screen only.
+        Reloading clears it.
+      </p>
+      <button id="login">Sign in to the demo</button>
+      <div id="notes"></div>
+      <p role="status"></p>
+      <section hidden>
+        <h2></h2>
+        <p>
+          Draw lightly, then press harder. Tilt the pen and try the side button.
+          Only ink is shown.
+        </p>
+        <output aria-live="off"></output>
+        <canvas
+          width="816"
+          height="1056"
+          aria-label="Demo page for drawing with a pen, finger or mouse"
+          >Drawing needs Canvas.</canvas
+        >
+      </section>
+    </main>
+  </body>
+</html>
