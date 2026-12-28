@@ -1,4 +1,5 @@
-//! Read-only protocol 1 client. All secrets stay in the network worker.
+//! Online protocol 1 client. All secrets stay in the network worker.
+mod write;
 use freeink_sync::api::{Api, Http, Request};
 use freeink_sync::content::Part;
 use freeink_sync::crypto::Key;
@@ -26,6 +27,9 @@ impl Http for Net {
 
 #[wasm_bindgen]
 pub struct Reader {
+    era: Uuid,
+    drafts: std::collections::HashMap<(usize, usize), write::Draft>,
+    pending: Option<write::Upload>,
     api: Api<Net>,
     key: Key,
     revisions: std::collections::BTreeMap<(Uuid, Uuid), Revision>,
@@ -80,6 +84,9 @@ impl Reader {
         }
         let access = api.sign_in(user, password, "FreeInk Web")?;
         Ok(Self {
+            era: Uuid::nil(),
+            drafts: Default::default(),
+            pending: None,
             api,
             key: access.key,
             revisions: Default::default(),
@@ -119,6 +126,7 @@ impl Reader {
                 if digest != changes.digest {
                     return Err(JsError::new("Incomplete"));
                 }
+                self.era = changes.era;
                 break;
             }
             after = changes.seq;
@@ -152,13 +160,11 @@ impl Reader {
     }
     pub fn open(&mut self, index: usize, page: usize) -> Result<String, JsError> {
         let bad = || JsError::new("Missing");
-        let (note, pages) = self.notes.get(index).ok_or_else(bad)?;
-        let rev = self
-            .revisions
-            .get(&(*note, *pages.get(page).ok_or_else(bad)?))
-            .filter(|r| !r.body.is_empty())
-            .ok_or_else(bad)?;
-        let mut part = read(&mut self.api, &self.key, rev)?;
+        let mut part = if let Some(d) = self.drafts.get(&(index, page)) {
+            d.local.clone()
+        } else {
+            self.original(index, page)?
+        };
         put_pictures(&mut part.doc, |id| {
             file(
                 &mut self.api,

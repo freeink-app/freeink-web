@@ -1,3 +1,4 @@
+import { writing } from "./write.mjs";
 import assert from "node:assert/strict";
 
 import { spawn, execFileSync } from "node:child_process";
@@ -9,7 +10,9 @@ const reference = execFileSync(binary, ["--reference"], {
   maxBuffer: 4_000_000,
 });
 assert.equal(reference.length, 816 * 1056 * 4);
-const server = spawn(binary, { stdio: ["ignore", "pipe", "inherit"] });
+const server = spawn(binary, ["--test"], {
+  stdio: ["pipe", "pipe", "inherit"],
+});
 try {
   const url = (await once(server.stdout, "data"))[0].toString().trim();
   assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
@@ -20,15 +23,16 @@ try {
   const engines = process.env.PLAYWRIGHT_BROWSERS_PATH
     ? [chromium, firefox, webkit]
     : [chromium];
-  for (const engine of engines) {
+  for (const engine of engines.reverse()) {
     const browser = await engine.launch(
       engine === chromium && !process.env.GITHUB_ACTIONS
         ? { channel: "chrome" }
         : {},
     );
     try {
-      const page = await browser.newPage();
-      page.setDefaultTimeout(25000);
+      const page = await (await browser.newContext()).newPage();
+      page.setDefaultTimeout(12000);
+      let writer = false;
       let changes = 0,
         ended = false;
       const problems = [];
@@ -42,6 +46,9 @@ try {
           !r.url().startsWith(url) ||
           !(
             r.method() === "GET" ||
+            (writer &&
+              ((r.method() === "POST" && path === "/v1/push") ||
+                (r.method() === "PUT" && path.startsWith("/v1/objects/")))) ||
             (r.method() === "DELETE" && /^\/v1\/sessions\/\d+$/.test(path)) ||
             (r.method() === "POST" &&
               ["/v1/kdf", "/v1/sessions"].includes(path))
@@ -170,6 +177,20 @@ try {
       await click("#language");
       await click("#theme");
       assert.equal(await page.locator("html").getAttribute("lang"), "vi");
+      if (engine !== chromium) {
+        writer = true;
+        await page.selectOption("#folders", "*");
+        await note(engine === firefox ? "Note 005" : "Note 006");
+        await first.waitFor();
+        await click("#pen");
+        await page.waitForSelector("#pen[aria-pressed=true]");
+        const bounds = await first.boundingBox();
+        await page.mouse.move(bounds.x + 100, bounds.y + 250);
+        await page.mouse.down();
+        await page.mouse.move(bounds.x + 300, bounds.y + 270, { steps: 20 });
+        await page.mouse.up();
+        await page.waitForSelector("#message[data-t=saved]");
+      }
       if (engine === firefox) {
         await page.evaluate(() => {
           const now = Date.now();
@@ -188,6 +209,16 @@ try {
       if (engine === chromium) {
         assert.ok(ended);
         assert.ok(changes >= 2);
+        writer = true;
+        await page.fill("#user", "demo");
+        await page.fill("#password", "made-up-password");
+        await click("#enter");
+        await page.waitForSelector("nav button");
+        await writing(page, url, async () => {
+          const ready = once(server.stdout, "data");
+          server.stdin.end("go\n");
+          await ready;
+        });
         await page.route("**/v1/changes?*", async (route) => {
           const response = await route.fetch();
           const body = await response.json();

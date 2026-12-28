@@ -143,3 +143,125 @@ impl Renderer {
         Ok(s.dry.take())
     }
 }
+
+use freeink_core::PageTemplate;
+use freeink_ink::{InkTool, StrokeStyle};
+use freeink_input::{InputSource, LiveStrokeBuffer, PointerEvent, PointerPhase};
+use freeink_render::DirtyRect;
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = globalThis)]
+    fn paint(x: u32, y: u32, width: u32, height: u32, pixels: &[u8]);
+}
+
+#[wasm_bindgen]
+pub struct Paper {
+    surface: WetDrySurface,
+    template: PageTemplate,
+    stroke: LiveStrokeBuffer,
+    height: f64,
+    tool: InkTool,
+}
+
+impl Paper {
+    fn show(&self, area: DirtyRect) {
+        let data = self.surface.composite_rgba_patch(area, |rgba| rgba);
+        paint(area.x, area.y, area.w, area.h, data.as_flattened());
+    }
+}
+
+#[wasm_bindgen]
+impl Paper {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        template: &str,
+        height: f64,
+        width: u32,
+        pixels: &[u8],
+        highlight: bool,
+    ) -> Result<Paper, JsError> {
+        let template = serde_json::from_str(template).map_err(|_| invalid())?;
+        let scale = width as f32 / 816.;
+        let mut surface = WetDrySurface::new(scale);
+        surface.resize(scale, (816., height));
+        surface.show_pixels(width, pixels);
+        let tool = if highlight {
+            InkTool::Highlighter
+        } else {
+            InkTool::Pen
+        };
+        Ok(Paper {
+            surface,
+            template,
+            height,
+            tool,
+            stroke: LiveStrokeBuffer::start(tool, true, false),
+        })
+    }
+    pub fn sample(&mut self, pen: bool, up: bool, values: &[f64]) {
+        let &[x, y, pressure, tilt_x, tilt_y, twist, time_ms] = values else {
+            return;
+        };
+        self.stroke.push(&PointerEvent {
+            pointer_id: 0,
+            source: if pen {
+                InputSource::Pen
+            } else {
+                InputSource::Mouse
+            },
+            phase: if up {
+                PointerPhase::Up
+            } else {
+                PointerPhase::Move
+            },
+            x: x.clamp(0., 816.),
+            y: y.clamp(0., self.height),
+            pressure,
+            tilt_x,
+            tilt_y,
+            twist,
+            time_ms,
+            eraser_tip: false,
+            right_button: false,
+        });
+    }
+
+    pub fn draw(&mut self, finish: bool) -> Option<String> {
+        let high = self.tool == InkTool::Highlighter;
+        let color = if high { "#ffdc38" } else { "#1556ba" };
+        let mut result = None;
+        let style = StrokeStyle {
+            tool: self.tool,
+            width: if high { 20. } else { 4. },
+            ..Default::default()
+        };
+        let dirty = if finish {
+            let points = std::mem::replace(
+                &mut self.stroke,
+                LiveStrokeBuffer::start(self.tool, true, false),
+            )
+            .finalize();
+            let item = Item::Stroke {
+                id: None,
+                ink_version: 2,
+                tool: style.tool,
+                color: color.into(),
+                width: style.width,
+                smoothing: Some(style.smoothing),
+                points,
+                cut: style.cut,
+                dashed: false,
+                erasures: vec![],
+            };
+            result = serde_json::to_string(&item).ok();
+            self.surface.commit_stroke(&Arc::new(item), self.template)
+        } else {
+            self.surface
+                .paint_wet(&self.stroke.wet_points(), style, color, self.template)
+        };
+        if let Some(area) = dirty {
+            self.show(area);
+        }
+        result
+    }
+}

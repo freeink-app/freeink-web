@@ -12,7 +12,14 @@ Object.assign(globalThis, {
     xhr.open(method, path, false);
     xhr.responseType = "arraybuffer";
     if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
-    xhr.send(body.length ? body : null);
+    if (body.length && method === "POST")
+      xhr.setRequestHeader("Content-Type", "application/json");
+    try {
+      xhr.send(body.length ? body : null);
+    } catch (error) {
+      postMessage({ disconnected: true });
+      throw error;
+    }
     statusCode = xhr.status;
     return new Uint8Array(xhr.response);
   },
@@ -59,6 +66,32 @@ onmessage = async ({ data }) => {
         /* The session may already be unavailable. */
       }
       postMessage({ error });
+    }
+    return;
+  }
+  if (data.save) {
+    const { index, page, create } = data.save;
+    try {
+      const saved = JSON.parse(reader.save(index, page, create, Date.now()));
+      postMessage({ saved });
+    } catch {
+      postMessage({ failed: true });
+    }
+    return;
+  }
+  if (data.edit) {
+    const { index, page, command } = data.edit;
+    try {
+      const history = reader.edit(index, page, command);
+      postMessage({
+        edited: true,
+        index,
+        page,
+        history,
+        refresh: !command.includes('"kind":"stroke"'),
+      });
+    } catch {
+      postMessage({ editFailed: true });
     }
     return;
   }

@@ -1,7 +1,7 @@
-# Stage 1 · 2026-12-29
+# Stage 2 · 2026-12-29
 
-Finished stages 0 and 1. Online reading, session controls, page rendering, language and theme passed local synthetic browser checks. See [measurements and limitations](DESIGN.md#4-reader). No deployment.
+Stages 0–2 implemented. Online writing passed local lint and the synthetic Chrome, Firefox and WebKit suite. See [design and measurements](DESIGN.md#stage-2-implementation-and-checks). The server only uses disposable accounts and notes. No deployment.
 
-Word uses the desktop notice. Both BetterOffice versions tested require native rendering. Revisit only with an upstream portable painter or a separate decision to maintain a fork. Real devices and the safety review remain open.
+Physical pen testing deferred by the owner because no tablet is available. Check pressure, tilt, barrel and eraser, palm rejection, pinch and latency on real hardware when available. Word stays on desktop. Unconfirmed work lives only in tab memory and cannot survive a crash.
 
-Next is stage 2, online writing, only after owner approval. **Physical pen result missing.** Ask first for the stage-0 XP-Pen test, including OS, browser, pressure, tilt, buttons, hover, unwanted marks and lag.
+Open for review on local branch stage-2. Private PR and Linux CI still needed before merge. Next is stage 3 after separate approval.
