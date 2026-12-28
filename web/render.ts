@@ -1,0 +1,41 @@
+import init, { Renderer } from "./ink.js";
+
+const ready = init().then(() => Renderer.create());
+const fields = new Set(
+  "kind id tool inkVersion points color width cut smoothing dashed erasures shape x y x2 y2 src w h locked text weight font size".split(
+    " ",
+  ),
+);
+onmessage = async ({ data }) => {
+  try {
+    const renderer = await ready;
+    if (data.file) renderer.load(data.file);
+    const page = JSON.parse(data.doc);
+    const height = page.pdf?.height ?? (page.landscape ? 576 : 1056);
+    if (
+      !(height >= 1 && height <= 8000) ||
+      !Array.isArray(page.items) ||
+      !page.template
+    )
+      throw Error();
+    const width = Math.max(
+      82,
+      Math.min(
+        3264,
+        Math.round(data.width),
+        Math.floor(Math.sqrt((4000000 * 816) / height)),
+      ),
+    );
+    const warning =
+      Object.keys(page).some(
+        (k) => !["id", "template", "pdf", "items", "landscape"].includes(k),
+      ) ||
+      page.items.some((item: Record<string, unknown>) =>
+        Object.keys(item).some((k) => !fields.has(k)),
+      );
+    const bytes = renderer.page(data.doc, width);
+    postMessage({ bytes, width, warning }, { transfer: [bytes.buffer] });
+  } catch {
+    postMessage({ error: true });
+  }
+};

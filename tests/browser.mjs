@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
+
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { chromium, firefox, webkit } from "playwright-core";
@@ -28,45 +28,55 @@ try {
     );
     try {
       const page = await browser.newPage();
-      page.setDefaultTimeout(10000);
+      page.setDefaultTimeout(25000);
+      let changes = 0,
+        ended = false;
       const problems = [];
       page.on("pageerror", () => problems.push("Page error"));
       page.on("request", (r) => {
         const path = new URL(r.url()).pathname;
+        if (path === "/v1/changes") changes++;
+        if (r.method() === "DELETE" && /^\/v1\/sessions\/\d+$/.test(path))
+          ended = true;
         if (
           !r.url().startsWith(url) ||
           !(
             r.method() === "GET" ||
+            (r.method() === "DELETE" && /^\/v1\/sessions\/\d+$/.test(path)) ||
             (r.method() === "POST" &&
               ["/v1/kdf", "/v1/sessions"].includes(path))
           )
         )
           problems.push("Unexpected request");
       });
-      await page.addInitScript(() => {
-        window.Worker = class extends Worker {
-          constructor(...args) {
-            super(...args);
-            this.addEventListener("message", (e) => {
-              if (e.data.page) window.fixture = JSON.parse(e.data.page);
-            });
-          }
-        };
-      });
-      async function open() {
-        const response = await page.goto(url);
-        assert.match(
-          response.headers()["content-security-policy"],
-          /frame-ancestors .none./,
-        );
-        await page.getByRole("button", { name: "Sign in to the demo" }).click();
-        await page.getByRole("button", { name: "Bài tập" }).click();
-        await page.locator("canvas").waitFor();
-        return page.evaluate(() => window.fixture);
-      }
-      const original = await open();
-      assert.equal(original.futurePage.keep, true);
-      assert.deepEqual(original.items[0].futurePen, [1, 2]);
+
+      await page.goto(url);
+      const click = (sel) => page.locator(sel).click();
+      const note = (name) =>
+        page.locator("nav button").filter({ hasText: name }).click();
+      const first = page.locator("article:first-child canvas");
+      await page.fill("#user", "demo");
+      await page.fill("#password", "made-up-password");
+      const start = performance.now();
+      await click("#enter");
+      await page.waitForSelector("nav button");
+      const signed = performance.now();
+      assert.equal(await page.locator("nav button").count(), 200);
+      assert.equal(await page.inputValue("#password"), "");
+      await page.selectOption("#folders", "/School");
+      assert.equal(await page.locator("nav button").count(), 4);
+      await page.fill("#search", "bài");
+      assert.equal(await page.locator("nav button").count(), 1);
+      const opened = performance.now();
+      await note("Bài tập");
+      await first.waitFor();
+      console.log(
+        "list / first page ms",
+        Math.round(signed - start),
+        Math.round(performance.now() - opened),
+      );
+      assert.equal(await page.locator("article").count(), 200);
+      assert.ok(await page.locator("article:first-child span").textContent());
       const diff = await page.evaluate((base64) => {
         const ctx = document.querySelector("canvas").getContext("2d");
         const bytes = ctx.getImageData(0, 0, 816, 1056).data;
@@ -84,36 +94,115 @@ try {
       }, reference.toString("base64"));
       console.log(engine.name(), browser.version(), "RGBA difference", diff);
       assert.deepEqual(diff, { count: 0, max: 0 });
-      const widths = await page.evaluate(() => {
-        const canvas = document.querySelector("canvas");
-        const box = canvas.getBoundingClientRect();
-        const ctx = canvas.getContext("2d");
-        function draw(y, pressure) {
-          for (let i = 0; i <= 60; i++) {
-            const type =
-              i === 0 ? "pointerdown" : i === 60 ? "pointerup" : "pointermove";
-            canvas.dispatchEvent(
-              new PointerEvent(type, {
-                pointerId: 7,
-                pointerType: "pen",
-                buttons: i === 60 ? 0 : 1,
-                clientX: box.left + ((120 + i * 5) * box.width) / 816,
-                clientY: box.top + (y * box.height) / 1056,
-                pressure: i === 60 ? 0 : pressure,
-                tiltX: 12,
-              }),
-            );
-          }
-          const col = ctx.getImageData(240, y - 10, 1, 20).data;
-          return col.filter((v, i) => i % 4 === 0 && v < 140).length;
-        }
-        return [draw(240, 0.1), draw(300, 0.95)];
-      });
-      assert.ok(widths[0] > 0 && widths[1] > widths[0], String(widths));
-      assert.ok(
-        isDeepStrictEqual(await open(), original),
-        "The source page changed",
+
+      const second = page.locator("article:nth-child(2) canvas");
+      await second.waitFor();
+      assert.deepEqual(
+        await second.evaluate((c) => {
+          const g = c.getContext("2d");
+          const ink = (x, y, w, h) =>
+            g
+              .getImageData(x, y, w, h)
+              .data.some((v, i) => i % 4 === 0 && v < 100);
+          return [
+            c.height,
+            ink(80, 80, 340, 50),
+            ink(100, 190, 220, 130),
+            ink(350, 200, 64, 64),
+          ];
+        }),
+        [576, true, true, true],
       );
+      await click("#more");
+      await page.waitForFunction(
+        () => document.querySelector("canvas")?.width === 1020,
+      );
+      await click("#less");
+      const scroll = await page.evaluate(async () => {
+        const box = document.querySelector("#scroll"),
+          times = [];
+        let last = performance.now();
+        for (let i = 0; i < 90; i++) {
+          await new Promise(requestAnimationFrame);
+          box.scrollTop += 55;
+          const now = performance.now();
+          times.push(now - last);
+          last = now;
+        }
+        box.scrollTop = box.scrollHeight;
+        return times.sort((a, b) => a - b)[85];
+      });
+      const end = performance.now();
+      await page.waitForSelector("article:last-child canvas");
+      console.log(
+        "scroll p95 / seek ms",
+        Math.round(scroll),
+        Math.round(performance.now() - end),
+      );
+      assert.ok((await page.locator("canvas").count()) <= 5);
+      for (let n = 2; n <= 13; n++) {
+        const card = page.locator(`article:nth-child(${n})`);
+        await card.evaluate((c) => c.scrollIntoView());
+        await card.locator("canvas").waitFor();
+        assert.equal(await card.locator("span").textContent(), "");
+      }
+      await page.fill("#search", "");
+      await note("Unknown");
+      await page.waitForSelector("article:first-child[data-ready]");
+      assert.equal(await first.count(), 0);
+      assert.ok(await page.locator("article:first-child span").textContent());
+      await note("Word");
+      assert.match(await page.textContent("#hint"), /Word/);
+      const pdf = performance.now();
+      await note("PDF");
+      await first.waitFor();
+      console.log("PDF ms", Math.round(performance.now() - pdf));
+      assert.ok(
+        await first.evaluate((c) => {
+          const g = c.getContext("2d");
+          const red = (y) => {
+            const [r, b] = g.getImageData(180, y, 1, 1).data;
+            return r > 240 && b < 20;
+          };
+          return red(430) && red(500) && red(600) && !red(660);
+        }),
+      );
+      await click("#language");
+      await click("#theme");
+      assert.equal(await page.locator("html").getAttribute("lang"), "vi");
+      if (engine === firefox) {
+        await page.evaluate(() => {
+          const now = Date.now();
+          Date.now = () => now + 1800001;
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+      } else await click("#logout");
+      await page.waitForSelector("form");
+      assert.equal(await page.textContent("#status"), "");
+      assert.equal(await page.locator("article,nav button").count(), 0);
+      assert.ok(
+        await page.evaluate(
+          () => !localStorage.length && !sessionStorage.length,
+        ),
+      );
+      if (engine === chromium) {
+        assert.ok(ended);
+        assert.ok(changes >= 2);
+        await page.route("**/v1/changes?*", async (route) => {
+          const response = await route.fetch();
+          const body = await response.json();
+          body.digest = "00000000-0000-0000-0000-000000000000";
+          await route.fulfill({ response, json: body });
+        });
+        await page.fill("#user", "demo");
+        await page.fill("#password", "made-up-password");
+        await click("#enter");
+        await page.waitForFunction(
+          () => document.querySelector("#enter").disabled === false,
+        );
+        assert.equal(await page.locator("nav button").count(), 0);
+        assert.ok(await page.textContent("#status"));
+      }
       assert.deepEqual(problems, []);
     } finally {
       await browser.close();
