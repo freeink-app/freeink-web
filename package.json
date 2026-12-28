@@ -1,0 +1,19 @@
+{
+  "name": "freeink-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.21.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3",
+    "prettier": "3.6.2"
+  },
+  "scripts": {
+    "build": "sh build.sh",
+    "test": "npm run build && node tests/browser.mjs",
+    "start": "npm run build && target/debug/web-demo",
+    "lint": "cargo fmt --all --check && cargo clippy --locked -p web-demo -- -D warnings && cargo clippy --locked -p web-ink -p web-cloud --target wasm32-unknown-unknown --release -- -D warnings && prettier --check web tests package.json tsconfig.json"
+  }
+}

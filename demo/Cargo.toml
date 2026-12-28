@@ -1,0 +1,16 @@
+[package]
+name = "web-demo"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+freeink-core.workspace = true
+freeink-render.workspace = true
+freeink-sync.workspace = true
+uuid.workspace = true
+freeink-cloud = { git = "https://github.com/freeink-app/freeink-cloud", rev = "8ae816e7d8e745444c05f3ff50164545449eda6f" }
+axum = { version = "=0.8.9", default-features = false }
+tokio = "=1.55.0"
+tempfile = "=3.27.0"

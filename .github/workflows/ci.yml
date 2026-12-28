@@ -1,0 +1,31 @@
+name: Stage 0
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.21.1
+      - run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default 1.100.1
+          archive=wasm-bindgen-0.2.131-x86_64-unknown-linux-musl
+          curl --fail --location --retry 2 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/$archive.tar.gz" -o cli.tar.gz
+          echo "98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862  cli.tar.gz" | sha256sum -c -
+          mkdir -p .work/tools/bin
+          tar -xzf cli.tar.gz -C .work/tools/bin --strip-components=1 "$archive/wasm-bindgen"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+      - run: node_modules/.bin/playwright-core install chromium --only-shell
+      - run: npm test
