@@ -6,9 +6,19 @@ export const words = {
   ],
 
   // Sign in and out
+  welcome: ["Sign in to FreeInk", "Đăng nhập FreeInk"],
+  welcomeText: [
+    "Use the account of your FreeInk Cloud.",
+    "Dùng tài khoản FreeInk Cloud của bạn.",
+  ],
   trust: [
-    "Sign in only on a computer you trust. This page needs your password to show your notes. Whoever controls this computer or this website could change the page to get your password and read your notes.",
-    "Chỉ đăng nhập trên máy mà bạn tin tưởng. Trang này cần mật khẩu để mở ghi chú của bạn. Ai kiểm soát máy này hoặc trang web này đều có thể sửa trang để lấy mật khẩu và đọc ghi chú của bạn.",
+    "Sign in only on a computer you trust. The FreeInk app is the safer choice.",
+    "Chỉ đăng nhập trên máy mà bạn tin tưởng. Ứng dụng FreeInk an toàn hơn trang web.",
+  ],
+  why: ["Why?", "Vì sao?"],
+  trustText: [
+    "This page comes from the server at every visit and needs your password to show your notes. Whoever controls this computer or this website could change the page to get your password and read your notes.",
+    "Trang này được tải từ máy chủ mỗi lần bạn mở và cần mật khẩu để mở ghi chú của bạn. Ai kiểm soát máy này hoặc trang web này đều có thể sửa trang để lấy mật khẩu và đọc ghi chú của bạn.",
   ],
   user: ["User name", "Tên người dùng"],
   password: ["Password", "Mật khẩu"],
@@ -48,7 +58,7 @@ export const words = {
   ],
 
   // Links
-  link: ["Open a shared link", "Mở liên kết chia sẻ"],
+  link: ["Did you get a shared link?", "Bạn có liên kết chia sẻ?"],
   openLink: ["Open", "Mở"],
   linkIncomplete: [
     "This link is not complete. Copy the whole link again, up to the last letter.",

@@ -132,18 +132,19 @@ header {
   background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
-#logo {
+
+.logo {
   width: 32px;
   height: 32px;
   stroke: none;
 }
-#logo rect {
+#mark rect {
   fill: #3d6eef;
 }
-#logo path:first-child {
+#mark path:first-child {
   fill: #fff;
 }
-#logo path:last-child {
+#mark path:last-child {
   stroke: #d1dcff;
 }
 strong {
@@ -225,36 +226,89 @@ strong {
   flex: 0 1 auto;
 }
 
+/* Signing in: nothing but the form, so the bar above it steps back. */
+body:has(#login:not([hidden])) header {
+  background: none;
+  border-color: transparent;
+}
+body:has(#login:not([hidden])) header :is(.logo, strong) {
+  display: none;
+}
 #login,
 #visit {
-  width: min(420px, 94%);
-  margin: auto auto 0;
-  padding: 24px;
+  width: min(400px, 92%);
+  margin: 0 auto;
+}
+#login {
+  margin-top: auto;
+  padding: 32px;
+  text-align: center;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px #17273814;
+}
+#login .logo {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 12px;
+}
+#login > .muted {
+  margin: 4px 0 20px;
 }
 label {
   display: block;
   margin: 14px 0;
+  text-align: left;
 }
 label input {
   margin-top: 5px;
 }
-#visit {
-  margin: 12px auto auto;
-  padding: 2px 24px 16px;
+#login label {
+  font-weight: 600;
+}
+#login :is(input, #enter) {
+  min-height: 46px;
+}
+#login input {
+  font-weight: 400;
 }
 #enter {
   width: 100%;
+  margin-top: 6px;
 }
 #login-state:empty,
 #link-state:empty {
   display: none;
 }
-#login .muted {
+#login > .trial {
+  margin: 20px 0 0;
+  font-size: 13px;
+}
+#login summary {
+  width: max-content;
+  margin: 4px auto 0;
+  padding: 4px 8px;
+  color: var(--accent);
+  cursor: pointer;
+}
+#visit {
+  margin-bottom: auto;
+  padding: 20px 32px;
   font-size: 14px;
-  margin-bottom: 0;
+}
+#visit label {
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+#visit p {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+#open-link {
+  background: var(--panel);
+  border: 1px solid var(--line);
 }
 
 main {
@@ -619,7 +673,7 @@ dialog h2 {
   main.open aside,
   main:not(.open) section,
   body:not(:has(main.open:not([hidden]))) :is(#back, #note-title, #note-open),
-  body:has(main.open:not([hidden])) :is(#logo, strong) {
+  body:has(main.open:not([hidden])) :is(.logo, strong) {
     display: none;
   }
 }

@@ -9,12 +9,17 @@
   </head>
   <body>
     <header>
-      <svg id="logo" viewBox="0 0 40 40" aria-hidden="true">
-        <rect width="40" height="40" rx="13" />
-        <g transform="translate(5 5) scale(.75)">
-          <path d="M11 28.5 27.9 11.7a3.6 3.6 0 0 1 5.1 5.1L16.1 33.5 8 35z" />
-          <path d="m23 17 5 5M11 28.5l5 5M7.5 36.5h25" />
-        </g>
+      <svg class="logo" aria-hidden="true">
+        <symbol id="mark" viewBox="0 0 40 40">
+          <rect width="40" height="40" rx="13" />
+          <g transform="translate(5 5) scale(.75)">
+            <path
+              d="M11 28.5 27.9 11.7a3.6 3.6 0 0 1 5.1 5.1L16.1 33.5 8 35z"
+            />
+            <path d="m23 17 5 5M11 28.5l5 5M7.5 36.5h25" />
+          </g>
+        </symbol>
+        <use href="#mark" />
       </svg>
       <strong>FreeInk</strong>
       <button id="back">
@@ -59,10 +64,9 @@
       </button>
     </header>
     <form id="login" autocomplete="off" aria-labelledby="login-title">
-      <h1 id="login-title">FreeInk Cloud</h1>
-      <p class="trial muted">
-        <b data-t="trial"></b> <span data-t="trialText"></span>
-      </p>
+      <svg class="logo" aria-hidden="true"><use href="#mark" /></svg>
+      <h1 id="login-title" data-t="welcome"></h1>
+      <p class="muted" data-t="welcomeText"></p>
       <label
         ><span data-t="user"></span
         ><input
@@ -78,20 +82,28 @@
       /></label>
       <p id="login-state" role="status"></p>
       <button id="enter" class="primary" data-t="enter"></button>
-      <p class="muted" data-t="trust"></p>
+      <div class="trial muted">
+        <b data-t="trial"></b> <span data-t="trust"></span>
+        <details>
+          <summary data-t="why"></summary>
+          <span data-t="trustText"></span>
+        </details>
+      </div>
     </form>
     <form id="visit" autocomplete="off">
-      <label
-        ><span data-t="link"></span
-        ><input
+      <label for="link" data-t="link"></label>
+      <p>
+        <input
           id="link"
           required
           autocomplete="off"
           autocapitalize="none"
           spellcheck="false"
-      /></label>
+          placeholder="https://…/s#…"
+        />
+        <button id="open-link" data-t="openLink"></button>
+      </p>
       <p id="link-state" role="status"></p>
-      <button id="open-link" data-t="openLink"></button>
     </form>
     <main hidden>
       <aside>
