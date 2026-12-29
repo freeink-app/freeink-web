@@ -29,9 +29,10 @@ try {
     }
   });
   const state = (key) => page.waitForSelector(`#link-state[data-t=${key}]`);
-  const paste = async (text) => {
-    await page.fill("#link", text);
-    await page.click("#open-link");
+  // The server sends /s#… to the address of this page, and the browser keeps what is behind the #.
+  const visit = async (link) => {
+    await page.goto("about:blank");
+    await page.goto(url + "#" + link.split("#")[1]);
   };
   const first = page.locator("article:first-child canvas");
   const dark = (y) =>
@@ -42,16 +43,12 @@ try {
       return data.some((v, i) => i % 4 === 0 && v < 120);
     }, y);
 
-  // Pasted on the sign-in page. What is no link of this server never leaves the page.
-  await page.goto(url);
-  await paste("hello");
+  // What is no link never leaves the page, and nobody without an account is asked for a password.
+  await visit(link.slice(0, -1));
   await state("linkIncomplete");
-  await paste(link.slice(0, -1));
-  await state("linkIncomplete");
-  await paste("https://notes.example.org/s#" + address);
-  await state("linkElsewhere");
+  assert.equal(await page.isVisible("#login"), false);
   assert.equal(asked, 0);
-  await paste("  " + link + "\n");
+  await visit(link);
   await first.waitFor();
   assert.equal(await page.textContent("#note-title"), "Note 010");
   assert.equal(await page.locator("article").count(), 10);
@@ -87,33 +84,39 @@ try {
   await context.setOffline(false);
   await page.waitForSelector("#message[data-t=visiting]");
 
-  // The address of the page is enough, and a closed link is out of it.
-  await page.goto("about:blank");
-  await page.goto(url + "#" + address);
-  await first.waitFor();
+  // The app gets the address that it made.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.click("header [data-to-app]");
+  assert.equal(await page.inputValue("#link"), link);
+  await page.click("#copy");
+  await page.waitForSelector("#copied[data-t=copied]");
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link);
+  await page.click("#to-app-close");
+
+  // Whoever signs in instead leaves the link behind.
   await page.click("#logout");
   await page.waitForSelector("#login");
   assert.equal(page.url(), url);
   assert.equal(await page.locator("article").count(), 0);
 
   // What strangers send: contents that nobody can show, and nothing from elsewhere is loaded.
-  await paste(await tell("share Unknown"));
+  await visit(await tell("share Unknown"));
   await page.waitForSelector("article:first-child[data-ready]");
   for (const i of [2, 3, 4]) {
     const card = page.locator(`article:nth-child(${i})`);
     await card.evaluate((c) => c.scrollIntoView());
     await card.locator("span[data-t=page]").waitFor();
   }
-  await page.click("#logout");
   const [word, bomb, twice] = await tell("bad-links");
-  await paste(word);
+  await visit(word);
   await page.waitForSelector("#hint[data-t=word]");
-  await page.click("#logout");
-  await paste(bomb);
+  await visit(bomb);
   await page.waitForSelector("article span[data-t=page]");
-  await page.click("#logout");
-  await paste(twice);
+  await visit(twice);
   await state("linkBad");
+  await page.click("#visit [data-to-app]");
+  assert.equal(await page.inputValue("#link"), twice);
+  await page.click("#to-app-close");
 
   // Another link in the same tab, then the owner ends it.
   const pdf = await tell("share PDF");

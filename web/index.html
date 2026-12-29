@@ -45,6 +45,7 @@
         <button hidden id="retry" data-t="retry"></button>
         <button hidden id="give-up" data-t="giveUp"></button>
       </div>
+      <button data-to-app data-t="toApp"></button>
       <button id="language">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="8" />
@@ -90,21 +91,14 @@
         </details>
       </div>
     </form>
-    <form id="visit" autocomplete="off">
-      <label for="link" data-t="link"></label>
-      <p>
-        <input
-          id="link"
-          required
-          autocomplete="off"
-          autocapitalize="none"
-          spellcheck="false"
-          placeholder="https://…/s#…"
-        />
-        <button id="open-link" data-t="openLink"></button>
-      </p>
+    <div id="visit" role="region" aria-labelledby="visit-title" hidden>
+      <svg class="logo" aria-hidden="true"><use href="#mark" /></svg>
+      <h1 id="visit-title" data-t="visitTitle"></h1>
       <p id="link-state" role="status"></p>
-    </form>
+      <button id="visit-again" class="primary" data-t="retry"></button>
+      <button data-to-app class="primary" data-t="toApp"></button>
+      <button id="visit-enter" data-t="enter"></button>
+    </div>
     <main hidden>
       <aside>
         <button id="create" class="primary" disabled>
@@ -270,6 +264,24 @@
       <ul id="deleted"></ul>
       <p class="actions">
         <button id="trash-close" data-t="close"></button>
+      </p>
+    </dialog>
+    <dialog id="to-app" aria-labelledby="to-app-title">
+      <h2 id="to-app-title" data-t="toApp"></h2>
+      <p data-t="toAppText"></p>
+      <input id="link" readonly data-name="link" />
+      <p id="copied" role="status"></p>
+      <p>
+        <a
+          href="https://freeink.huythedev.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-t="getApp"
+        ></a>
+      </p>
+      <p class="actions">
+        <button id="to-app-close" data-t="close"></button>
+        <button id="copy" class="primary" data-t="copyLink"></button>
       </p>
     </dialog>
     <dialog id="lose" aria-labelledby="lose-title" aria-describedby="lose-text">
