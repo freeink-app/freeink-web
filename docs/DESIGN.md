@@ -2,7 +2,7 @@
 
 Stage 4 approved 2026-12-29. Physical pen testing is still deferred by the owner. This is an online companion. Read existing accounts on the same origin. No persistent notes, tokens, keys, offline mode or service worker. Sections 1–3 record stage 0 experiments only. The plan below supersedes those recommendations.
 
-Baseline: [FreeInk 1.33.0](https://github.com/freeink-app/freeink/tree/f12df02610b79625c24e05c2497bb7b4f713a19c/freeink-rs/crates) since stage 4, 1.31.0 before, [Cloud 0.6.0 plus no-store](https://github.com/freeink-app/freeink-cloud/tree/8ae816e7d8e745444c05f3ff50164545449eda6f), [protocol 1](https://github.com/freeink-app/freeink-cloud/blob/8ae816e7d8e745444c05f3ff50164545449eda6f/docs/PROTOCOL.md). No upstream edits or changes to protocol, encryption, merging or note format. All results below are from synthetic data.
+Baseline: [FreeInk 1.33.0](https://github.com/freeink-app/freeink/tree/f12df02610b79625c24e05c2497bb7b4f713a19c/freeink-rs/crates) since stage 4, 1.31.0 before, [Cloud 0.7.0](https://github.com/freeink-app/freeink-cloud/tree/6ae5badbf93c61aff25e97af8474e268dee1f845), [protocol 1](https://github.com/freeink-app/freeink-cloud/blob/6ae5badbf93c61aff25e97af8474e268dee1f845/docs/PROTOCOL.md). No upstream edits or changes to protocol, encryption, merging or note format. All results below are from synthetic data.
 
 ## 1. Choose HTML, CSS and TypeScript with two Rust modules
 

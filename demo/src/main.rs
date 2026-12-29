@@ -217,7 +217,7 @@ fn seed(cloud: &Cloud) -> Vec<Push> {
         .unwrap();
     for mut push in pushes {
         push.seen = position.seq;
-        position.seq = cloud.push(&caller, &push).unwrap().seq;
+        position.seq = cloud.push(&caller, &push).unwrap().0.seq;
     }
     concurrent
 }

@@ -42,7 +42,7 @@ ProxyPass "/v1/" "${CloudOrigin}v1/" timeout=60
 ProxyPassReverse "/v1/" "${CloudOrigin}v1/"
 ```
 
-Keep existing Cloud routes for administration and health. Exclude /app/ before any catch-all proxy rule. Preserve authorization headers and API no-store responses. Disable request, query, header and body logging for private traffic. Do not cache authenticated responses, rewrite scripts, inject analytics or enable CORS. Consult Apache's [routing rules](https://httpd.apache.org/docs/2.4/mod/mod_proxy.html) and [header handling](https://httpd.apache.org/docs/2.4/mod/mod_headers.html).
+Keep existing Cloud routes for administration, health and, since Cloud 0.7.0, share links (`/s` and below). What stands behind the `#` of a share link is the key of the copy: never put it into a request, a log or a redirect. Exclude /app/ before any catch-all proxy rule. Preserve authorization headers and API no-store responses. Disable request, query, header and body logging for private traffic. Do not cache authenticated responses, rewrite scripts, inject analytics or enable CORS. Consult Apache's [routing rules](https://httpd.apache.org/docs/2.4/mod/mod_proxy.html) and [header handling](https://httpd.apache.org/docs/2.4/mod/mod_headers.html).
 
 Before any separately approved use outside loopback, require trusted HTTPS, verify the certificate and proxy trust boundary, and repeat the tests on the intended infrastructure. The rehearsal uses HTTP on loopback and does not test TLS. A server or intermediary controlling code delivery can read credentials and notes.
 
