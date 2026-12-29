@@ -92,7 +92,8 @@ function controls() {
   button("note-open").hidden = !isOpen || leaving || expired;
   button("note-open").disabled = button("page-open").disabled = !still;
   button("share-note").disabled = !!selected?.unreadable;
-  el("tools").hidden = !isOpen || selected!.word || !writing;
+  el("history").hidden = el("tools").hidden =
+    !isOpen || selected!.word || !writing;
   button("undo").disabled = !allowed || !(flags & 1) || working || !!saving;
   button("redo").disabled = !allowed || !(flags & 2) || working || !!saving;
   button("append").disabled = !still || (selected?.pages.length ?? 0) >= 2000;

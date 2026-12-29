@@ -1,6 +1,6 @@
 // Pen, palm and fingers, and what a tab leaves behind.
 import assert from "node:assert/strict";
-import { launch, open, sign, start } from "./start.mjs";
+import { launch, open, sign, start, menu } from "./start.mjs";
 
 const { url, tell, stop } = await start();
 const browser = await launch();
@@ -154,7 +154,7 @@ try {
   await slow.mouse.down();
   await slow.mouse.move(box.x + 300, box.y + 440, { steps: 6 });
   await slow.mouse.up();
-  await slow.click("#logout");
+  await menu(slow, "#logout");
   await slow.waitForSelector("#message[data-t=full]");
   assert.ok(await slow.isHidden("main"));
   await slow.click("#give-up");

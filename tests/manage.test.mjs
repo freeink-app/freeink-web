@@ -46,7 +46,9 @@ try {
   await page.goto(url);
   await page.waitForSelector("#login .trial >> text=Trial version");
   await sign(page);
-  await page.waitForSelector("aside .trial >> text=the safer choice");
+  await page.click("#menu-open");
+  await page.waitForSelector("#app-menu .trial >> text=the safer choice");
+  await page.keyboard.press("Escape");
 
   // A new note has the chosen paper, and so has the page that is added.
   await page.click("#create:enabled");

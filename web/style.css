@@ -106,6 +106,10 @@ input::placeholder {
   outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
+:is(input, select):focus-visible {
+  outline-width: 2px;
+  outline-offset: -1px;
+}
 svg {
   width: 22px;
   height: 22px;
@@ -115,6 +119,13 @@ svg {
   stroke-width: 1.65;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.only-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .full {
   fill: currentColor;
@@ -157,13 +168,17 @@ strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 40vw;
 }
-#language {
-  margin-left: auto;
+.space {
+  flex: 1;
 }
-#language,
-#theme,
-#logout,
+#history {
+  display: flex;
+}
+#sidebar,
+#menu-open,
+#history button,
 #back,
 #note-open,
 #page-open,
@@ -171,9 +186,9 @@ strong {
 #trash-open {
   background: none;
 }
-#language:hover,
-#theme:hover,
-#logout:hover,
+#sidebar:hover,
+#menu-open:hover,
+#history button:hover:enabled,
 #back:hover,
 #note-open:hover,
 #page-open:hover,
@@ -226,6 +241,37 @@ strong {
 }
 #message {
   flex: 0 1 auto;
+}
+
+/* The menu, or its buttons side by side where there are only a few. */
+#app-menu .trial {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+body:has(:is(#login, #visit, main.visiting):not([hidden])) {
+  #menu-open,
+  #app-menu .trial {
+    display: none;
+  }
+  #app-menu {
+    position: static;
+    display: flex;
+    width: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+  #app-menu button {
+    width: auto;
+  }
+}
+#sidebar {
+  order: -1;
+}
+body:not(:has(main:not([hidden], .visiting))) #sidebar {
+  display: none;
 }
 
 /* Signing in: nothing but the form, so the bar above it steps back. */
@@ -336,14 +382,30 @@ aside {
 aside > * {
   flex-shrink: 0;
 }
-aside p {
+.which {
   display: flex;
-  justify-content: space-between;
-  margin: 8px 0 0;
+  align-items: center;
+  gap: 8px;
+}
+.which select {
+  padding-left: 6px;
+  border-color: transparent;
+  background: none;
+  font-weight: 600;
+}
+.which select:hover {
+  background: var(--hover);
+}
+#count {
+  padding-right: 8px;
   font-size: 13px;
 }
-aside .trial {
-  display: block;
+:is(#links-open, #trash-open) {
+  justify-content: flex-start;
+  margin: 0 -4px;
+}
+#links-open {
+  margin-bottom: -8px;
 }
 /* Only the list scrolls, so what is below it stays in reach. */
 nav {
@@ -379,6 +441,8 @@ nav [aria-current] small {
   color: var(--text);
 }
 section {
+  position: relative;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -386,7 +450,6 @@ section {
 
 #tools {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding: 6px 16px;
@@ -396,8 +459,8 @@ section {
 #tools > button {
   flex-direction: column;
   gap: 1px;
-  min-width: 64px;
-  padding: 5px 8px;
+  min-width: 56px;
+  padding: 5px 6px;
   font-size: 12px;
   background: none;
 }
@@ -409,20 +472,87 @@ section {
   color: var(--accent);
 }
 #ink {
-  display: flex;
   align-items: center;
-  padding-left: 8px;
-  border-left: 1px solid var(--line);
+}
+#ink:popover-open {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  margin: 0 auto;
+}
+#ink:popover-open #shape-kind {
+  order: -1;
+  width: 100%;
+  margin: 0 0 4px;
+}
+#ink-open {
+  flex-direction: row !important;
+}
+#ink-open i {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: currentColor;
+}
+#ink-open svg {
+  width: 14px;
+  color: var(--text);
+}
+/* All in one row, or the page would jump when a tool is chosen. */
+@container (min-width: 1000px) {
+  #ink-open {
+    display: none;
+  }
+  #ink {
+    position: static;
+    display: flex;
+    width: auto;
+    margin: 0 0 0 4px;
+    padding: 0 0 0 8px;
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+@container (max-width: 679px) {
+  #tools > button {
+    min-width: 46px;
+    min-height: 44px;
+  }
+  #tools > button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container (max-width: 480px) {
+  #tools {
+    gap: 0;
+    overflow-x: auto;
+  }
+  #tools > button {
+    flex: 1 0 36px;
+    min-width: 36px;
+    padding: 5px 0;
+  }
 }
 #shape-kind {
-  width: auto;
-  margin-right: 8px;
+  width: 136px;
+  margin-right: 4px;
 }
 #ink i {
   width: 12px;
 }
 #ink button {
-  width: 40px;
+  width: 36px;
   padding: 0;
   background: none;
 }
@@ -471,6 +601,8 @@ section {
 #scroll {
   overflow: auto;
   flex: 1;
+  /* So that the bar never hides the end of the last page. */
+  padding-bottom: 56px;
 }
 #hint:empty {
   display: none;
@@ -596,21 +728,30 @@ canvas {
   bottom: auto;
 }
 
+/* Over the page, as in the desktop app. */
 footer {
+  position: absolute;
+  right: 20px;
+  bottom: 12px;
   white-space: nowrap;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 16px;
+  gap: 2px;
+  padding: 4px;
   background: var(--panel);
-  border-top: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px #17273826;
+}
+footer button {
+  background: none;
 }
 #less {
-  margin-left: auto;
+  border-left: 1px solid var(--line);
+  border-radius: 0 8px 8px 0;
 }
 #less,
 #more {
-  background: none;
   padding: 6px;
   min-width: 40px;
 }
@@ -622,7 +763,7 @@ output {
 /* Over the page, so that it does not move under the pen. */
 #notice {
   position: fixed;
-  bottom: 64px;
+  bottom: 76px;
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
@@ -662,7 +803,7 @@ dialog h2 {
 }
 [popover] {
   inset: auto;
-  width: 220px;
+  width: 240px;
   margin: 0;
   padding: 6px;
   color: inherit;
@@ -728,17 +869,26 @@ dialog h2 {
   #ink button {
     min-height: 44px;
   }
-  #ink button {
-    width: 44px;
-  }
 }
 /* One thing at a time, so that the page gets the whole width of an upright tablet. */
 @media (min-width: 901px) {
   #back {
     display: none;
   }
+  main.alone.open {
+    display: block;
+  }
+  main.alone.open aside {
+    display: none;
+  }
+  main.alone.open section {
+    height: 100%;
+  }
 }
 @media (max-width: 900px) {
+  #sidebar {
+    display: none;
+  }
   main {
     display: block;
   }
@@ -755,46 +905,40 @@ dialog h2 {
 }
 @media (max-width: 600px) {
   header,
-  #tools,
-  footer {
+  #tools {
     padding-left: 8px;
     padding-right: 8px;
   }
-  #tools {
-    gap: 0;
+  header {
+    gap: 2px;
   }
-  #tools > button {
-    width: 20%;
-    min-width: 0;
-    padding: 5px 0;
-    font-size: 11px;
+  #note-title {
+    max-width: calc(100vw - 270px);
   }
-  #ink {
-    flex-wrap: wrap;
-    width: 100%;
-    justify-content: center;
-    border: 0;
-    padding: 0;
+  header > button,
+  #history button {
+    padding: 6px 10px;
   }
-  footer {
-    gap: 4px;
-  }
-  footer [data-t="pageNumber"],
-  strong,
-  output,
-  body:has(main.open:not([hidden])) :is(#language, #theme),
-  body:has(main.open:not([hidden], .visiting)) #logout {
-    display: none;
-  }
-  #ink button {
-    width: 38px;
-  }
-}
-/* Only the sign, but the name stays for screen readers. */
-@media (max-width: 380px) {
+  /* Only the sign, but the name stays for screen readers. */
+  #back,
   #append {
     gap: 0;
     font-size: 0;
+  }
+  #sync:is([data-state="saved"], [data-state="waiting"]) {
+    font-size: 0;
+  }
+  #sync[data-state="waiting"]::before {
+    content: "●";
+    font-size: 9px;
+  }
+  footer {
+    right: 8px;
+  }
+  output,
+  strong,
+  body:has(main.visiting:not([hidden])) :is(#language, #theme) {
+    display: none;
   }
 }
 @media (max-height: 460px) {

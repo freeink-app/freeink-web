@@ -273,6 +273,9 @@ export const words = {
     "Một số ghi chú không hiển thị được ở đây. Hãy mở chúng trong FreeInk trên máy tính.",
   ],
 
+  menu: ["Settings and account", "Cài đặt và tài khoản"],
+  sidebar: ["Show or hide the notes", "Hiện hoặc ẩn danh sách ghi chú"],
+
   // Notes
   notes: ["Notes", "Ghi chú"],
   create: ["New note", "Ghi chú mới"],
@@ -288,8 +291,8 @@ export const words = {
   manyPages: ["pages", "trang"],
   other: ["other version", "bản khác"],
   pick: [
-    "Choose a note to read or write. To add files or to see earlier versions, use FreeInk on your computer.",
-    "Chọn một ghi chú để đọc hoặc viết. Để thêm tệp hoặc xem phiên bản cũ, hãy dùng FreeInk trên máy tính.",
+    "Choose a note from the list, or make a new one.",
+    "Chọn một ghi chú trong danh sách, hoặc tạo ghi chú mới.",
   ],
   word: [
     "This is a Word note. Open it in FreeInk on your computer.",
@@ -361,6 +364,9 @@ export const words = {
   // Pages
   scroll: ["Pages of the note", "Các trang của ghi chú"],
   pageNumber: ["Page", "Trang"],
+  goTo: ["Go to page", "Đến trang"],
+  go: ["Go", "Đến"],
+  whichPage: ["Page number", "Số trang"],
   append: ["Add page", "Thêm trang"],
   graphics: [
     "Picture of the page. Handwriting and drawings are not read aloud.",
@@ -379,6 +385,8 @@ export const words = {
   more: ["Zoom in", "Phóng to"],
 
   // Writing
+  hand: ["View", "Xem"],
+  history: ["Undo and redo", "Hoàn tác và làm lại"],
   tools: ["Writing tools", "Công cụ viết"],
   pen: ["Pen", "Bút mực"],
   highlighter: ["Highlighter", "Bút đánh dấu"],

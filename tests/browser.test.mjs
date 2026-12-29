@@ -1,4 +1,4 @@
-import { launch, sign, start } from "./start.mjs";
+import { launch, sign, start, menu } from "./start.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chromium, firefox, webkit } from "playwright-core";
@@ -167,8 +167,8 @@ try {
           return red(430) && red(500) && red(600) && !red(660);
         }),
       );
-      await click("#language");
-      await click("#theme");
+      await menu(page, "#language");
+      await menu(page, "#theme");
       assert.equal(await page.locator("html").getAttribute("lang"), "vi");
       if (engine !== chromium) {
         writer = true;
@@ -190,7 +190,7 @@ try {
           Date.now = () => now + 1800001;
           document.dispatchEvent(new Event("visibilitychange"));
         });
-      } else await click("#logout");
+      } else await menu(page, "#logout");
       await page.waitForSelector("#enter:enabled");
       assert.equal(await page.textContent("#login-state"), "");
       assert.equal(await page.locator("article,nav button").count(), 0);

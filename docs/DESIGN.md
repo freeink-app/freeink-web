@@ -227,3 +227,14 @@ Approved 2026-12-29: open a share link and look at the note, without an account.
 - **Its key is in the window**, too, because somebody has to copy the address. It opens that copy and nothing else. Every device makes the address again from the account key, so nothing is stored.
 - **Revisions are new for each copy**, because the function of freeink-sync that makes them from the content is private. So an update sends all pages again.
 - **Not here:** keeping a copy in an account, and Word notes. The warning about PDFs and rubbed-out ink always shows, since finding out would need every page.
+
+## Layout
+
+The page gets the room, and it never moves when a tool is chosen.
+
+- **Top bar.** The note, undo and redo, and one menu for language, colors and signing out. Without notes on the screen these few buttons stand in the bar itself, by CSS alone.
+- **Tools.** Always one row. The colors stand beside them from 1000 px, and are behind the button with the current color below that. The names are there from 680 px. *View* is no tool: it scrolls and never draws.
+- **Page bar.** Over the lower right corner, as on the desktop. The page number leads to any page.
+- **Keys.** Those of the desktop: V, P, H, E, L, S, T, and undo and redo. Single letters count only where the page and the tools are, so they do not disturb the list or a field.
+
+`tests/layout.test.mjs` checks this from 320 to 1280 px.

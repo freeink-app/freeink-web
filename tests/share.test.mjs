@@ -1,6 +1,6 @@
 // Making, updating, listing and ending share links, as somebody else sees them.
 import assert from "node:assert/strict";
-import { launch, open, sign, start } from "./start.mjs";
+import { launch, open, sign, start, menu } from "./start.mjs";
 
 const { url, tell, stop } = await start();
 const browser = await launch();
@@ -141,7 +141,7 @@ try {
   other = await visit(first);
   await other.waitForSelector("#link-state[data-t=linkEnded]");
   await page.click("#links-close");
-  await page.click("#logout");
+  await menu(page, "#logout");
   await page.waitForSelector("#login");
   assert.deepEqual(problems, []);
 } finally {

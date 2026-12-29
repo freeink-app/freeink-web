@@ -1,6 +1,6 @@
 // Shapes, texts, pictures and what is selected, and what the desktop makes of them.
 import assert from "node:assert/strict";
-import { launch, open, sign, start } from "./start.mjs";
+import { launch, open, sign, start, menu } from "./start.mjs";
 
 const { url, tell, stop } = await start();
 const browser = await launch();
@@ -212,7 +212,7 @@ try {
   assert.deepEqual(raw.futurePage, { keep: true });
   assert.deepEqual(raw.items[0].futurePen, [1, 2]);
   assert.equal(raw.items[0].points[0].y, 120);
-  await page.click("#logout");
+  await menu(page, "#logout");
   await page.waitForSelector("#login");
   assert.deepEqual(problems, []);
 } finally {

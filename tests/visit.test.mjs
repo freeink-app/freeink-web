@@ -1,6 +1,6 @@
 // A share link: without an account, and nobody hears of its key.
 import assert from "node:assert/strict";
-import { launch, open, sign, start } from "./start.mjs";
+import { launch, open, sign, start, menu } from "./start.mjs";
 
 const { url, tell, stop } = await start();
 const browser = await launch();
@@ -94,7 +94,7 @@ try {
   await page.click("#to-app-close");
 
   // Whoever signs in instead leaves the link behind.
-  await page.click("#logout");
+  await menu(page, "#logout");
   await page.waitForSelector("#login");
   assert.equal(page.url(), url);
   assert.equal(await page.locator("article").count(), 0);
@@ -144,7 +144,7 @@ try {
   await mine.waitForSelector("#status[data-t=linkLater]");
   assert.equal(mine.url(), url);
   assert.equal(await mine.textContent("#note-title"), "Note 020");
-  await mine.click("#logout");
+  await menu(mine, "#logout");
   await mine.waitForSelector("#login");
 } finally {
   await browser.close();

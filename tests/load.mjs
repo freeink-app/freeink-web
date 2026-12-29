@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { menu } from "./start.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -129,7 +130,7 @@ try {
   await Promise.all(pages.map(run));
   await wait(Math.max(0, begin + rounds * 60000 - performance.now()));
   for (const p of pages) {
-    await p.click("#logout");
+    await menu(p, "#logout");
     await p.waitForSelector("#login");
     await p.close();
   }
@@ -149,7 +150,7 @@ try {
       }, rounds);
     assert.equal(count, rounds);
   }
-  await verify.click("#logout");
+  await menu(verify, "#logout");
   await verify.waitForSelector("#login");
   console.log(
     "verified",
