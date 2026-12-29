@@ -4,6 +4,7 @@ import { byIndex, name, selected, showAll, take, type Note } from "./list.js";
 import {
   arrange,
   input,
+  closeNote,
   openNote,
   pause,
   repaint,
@@ -24,9 +25,30 @@ const failures = [
   "refused",
 ] as const;
 type Failure = (typeof failures)[number];
-// A new page has the id zero, and one of a new note no index either.
-const NEW = "00000000-0000-0000-0000-000000000000";
-type Job = { index?: number; page: string; create?: string };
+export type Paper = { template: string; landscape: boolean };
+// See the same in cloud/src/manage.rs.
+export type Task =
+  | { create: Paper & { title: string } }
+  | { append: null }
+  | { title: string }
+  | { folder: string | null }
+  | { remove: string }
+  | { move: { page: string; before: string | null } }
+  | { delete: null }
+  | { restore: string };
+const names: Record<string, Label> = {
+  create: "create",
+  append: "append",
+  title: "rename",
+  folder: "moveNote",
+  remove: "removePage",
+  move: "movePage",
+  delete: "removeNote",
+  restore: "restore",
+};
+// Only ink is about one page. What makes a note has no index either.
+const NONE = "00000000-0000-0000-0000-000000000000";
+type Job = { index?: number; page: string; task?: Task };
 type Edit = Place & { command: string };
 
 let edits: Edit[] = [],
@@ -56,18 +78,18 @@ export const pending = () =>
   !!(dirty.size || edits.length || saving || input.busy());
 export const isCut = () => failed === "offline" || failed === "busy";
 const enabled = () =>
-  !!writing &&
-  !failed &&
-  !leaving &&
-  navigator.onLine &&
-  saving?.create === undefined;
+  !!writing && !failed && !leaving && navigator.onLine && !saving?.task;
 
 function controls() {
   const allowed = enabled(),
     still = allowed && !pending(),
     flags = focus ? (history.get(key(focus)) ?? 0) : 0;
   button("create").disabled = !still;
-  el("tools").hidden = !selected?.pages.length || selected.word || !writing;
+  button("trash-open").disabled = !still;
+  const isOpen = !!selected?.pages.length;
+  button("note-open").hidden = !isOpen || leaving || expired;
+  button("note-open").disabled = button("page-open").disabled = !still;
+  el("tools").hidden = !isOpen || selected!.word || !writing;
   button("undo").disabled = !allowed || !(flags & 1) || working || !!saving;
   button("redo").disabled = !allowed || !(flags & 2) || working || !!saving;
   button("append").disabled = !still || (selected?.pages.length ?? 0) >= 2000;
@@ -158,7 +180,9 @@ function settle() {
 export function applied(data: Place & { history: number; refresh: boolean }) {
   working = false;
   edits.shift();
-  history.set(key(data), data.history);
+  history.set(key(data), data.history & 3);
+  if (data.history & 12)
+    label(el("status"), data.history & 4 ? "tooLow" : "paperOfPdf");
   dirty.set(key(data), { index: data.index, page: data.page });
   if (data.refresh) repaint(data);
   else request();
@@ -170,6 +194,7 @@ export function saved(result: {
   page: string;
   merged: boolean;
   copy: boolean;
+  missing: number;
 }) {
   const job = saving!,
     id = key(job);
@@ -186,13 +211,22 @@ export function saved(result: {
         if (key(edit) === id) Object.assign(edit, { index, page: result.page });
     }
     const isShown = selected && selected.index === job.index;
-    if (!leaving && job.create === "") {
-      if (isShown) arrange();
-      showPage(result.page);
-    } else if (!leaving && (!result.copy || isShown)) {
+    const { task } = job;
+    if (task && ("delete" in task || "remove" in task)) focus = undefined;
+    if (leaving) {
+      // Nothing is shown any more.
+    } else if (task && "delete" in task) {
+      if (isShown) closeNote();
+      label(el("status"), "noteRemoved");
+    } else if (result.copy ? isShown : job.index === undefined) {
       focus = undefined;
       showAll();
       openNote(byIndex(index)!);
+      if (task && "restore" in task)
+        label(el("status"), result.missing ? "restoredPart" : "restoredNote");
+    } else if (task) {
+      if (isShown) arrange();
+      if ("append" in task || "move" in task) showPage(result.page);
     }
   }
   if (result.merged) {
@@ -241,11 +275,12 @@ export function retry() {
   status();
   send();
 }
-// The page could not be added, but nothing that somebody wrote is lost.
-export function noteIsGone() {
+// A task that makes no sense any more. Nothing that somebody wrote is lost.
+export const refusals = ["gone", "changed", "nothing"] as const;
+export function refuse(why: (typeof refusals)[number]) {
   saving = undefined;
   working = false;
-  label(el("status"), "gone");
+  label(el("status"), why);
   status();
 }
 
@@ -259,12 +294,16 @@ export async function giveUp() {
   const lines = [...places.values()].map((p) => {
     const line = document.createElement("li"),
       note = byIndex(p.index);
-    if (!note) line.textContent = t("create") + ": " + p.create;
+    const what = p.task && t(names[Object.keys(p.task)[0]]);
+    if (!note)
+      line.textContent =
+        what + (p.task && "create" in p.task ? ": " + p.task.create.title : "");
     else {
       const n = note.pages.indexOf(p.page) + 1;
-      const page = p.create === "" ? t("append") : t("pageNumber") + " " + n;
       line.textContent =
-        name(note) + ", " + (n || p.create === "" ? page : t("removed"));
+        name(note) +
+        ", " +
+        (what ?? (n ? t("pageNumber") + " " + n : t("removed")));
     }
     return line;
   });
@@ -281,7 +320,7 @@ export async function giveUp() {
     dirty.delete(id);
     history.delete(id);
     post({ giveUp: place });
-    if (place.create === undefined) waiting.set(id, place as Place);
+    if (!place.task) waiting.set(id, place as Place);
   }
   saving = undefined;
   failed = undefined;
@@ -291,18 +330,22 @@ export async function giveUp() {
   return false;
 }
 
-export function create(title: string) {
-  if (!enabled() || pending()) return;
-  saving = { page: NEW, create: title };
+// Whether something new can begin. If not, it says so.
+function canBegin() {
+  if (enabled() && !pending()) return true;
+  label(el("status"), "notNow");
+  return false;
+}
+export function run(task: Task, note?: Note) {
+  if (!canBegin()) return;
+  saving = { index: note?.index, page: NONE, task };
   status();
   send();
 }
-el("append").onclick = () => {
-  if (!selected || !enabled() || pending()) return;
-  saving = { index: selected.index, page: NEW, create: "" };
-  status();
-  send();
-};
+export function setPaper(place: Place, paper: Paper) {
+  if (canBegin()) change(place, JSON.stringify(paper));
+}
+el("append").onclick = () => selected && run({ append: null }, selected);
 for (const action of ["undo", "redo"])
   el(action).onclick = () => {
     if (focus && enabled() && !input.busy()) change(focus, action);
@@ -331,5 +374,5 @@ export function clear() {
   working = leaving = expired = false;
   writing = undefined;
   label(el("message"));
-  el("retry").hidden = el("give-up").hidden = true;
+  el("retry").hidden = el("give-up").hidden = el("note-open").hidden = true;
 }

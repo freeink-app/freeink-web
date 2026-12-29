@@ -37,6 +37,10 @@ export function select(note?: Note) {
   selected = note;
   listing();
 }
+export const folderNames = () => {
+  const names = new Set(notes.map((n) => n.folder).filter((f) => !!f));
+  return ([...names] as string[]).sort((a, b) => a.localeCompare(b));
+};
 export function showAll() {
   folders.value = "*";
   search.value = "";
@@ -57,9 +61,7 @@ export function listing() {
     new Option(t("folders"), "*"),
     new Option(t("none"), "-"),
   );
-  const names = new Set(notes.map((n) => n.folder).filter((f) => !!f));
-  for (const name of [...names].sort((a, b) => a!.localeCompare(b!)))
-    folders.add(new Option(name!, "/" + name));
+  for (const name of folderNames()) folders.add(new Option(name, "/" + name));
   folders.value = folder;
   if (folders.value !== folder) folders.value = "*";
 

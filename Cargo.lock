@@ -2762,6 +2762,7 @@ dependencies = [
  "freeink-core",
  "freeink-sync",
  "getrandom 0.4.4",
+ "serde",
  "serde_json",
  "uuid",
  "wasm-bindgen",

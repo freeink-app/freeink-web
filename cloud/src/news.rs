@@ -74,6 +74,14 @@ impl Reader {
         }
     }
 
+    pub(super) fn learn(&mut self, r: Revision) {
+        let key = (r.note, r.part);
+        let deleted = r.body.is_empty();
+        let old = self.revisions.insert(key, r);
+        let old = old.filter(|old| deleted && !old.body.is_empty());
+        self.gone.extend(old.map(|old| (key, old)));
+    }
+
     /// The place of a note, and a new one if it was not here.
     pub(super) fn place(&mut self, id: Uuid) -> usize {
         let place = self.notes.iter().position(|n| n.id == id);
@@ -146,12 +154,8 @@ impl Reader {
             touched.push(key);
         }
         for r in new {
-            let key = (r.note, r.part);
-            let deleted = r.body.is_empty();
-            let old = self.revisions.insert(key, r);
-            let old = old.filter(|old| deleted && !old.body.is_empty());
-            self.gone.extend(old.map(|old| (key, old)));
-            touched.push(key);
+            touched.push((r.note, r.part));
+            self.learn(r);
         }
         for (id, doc) in manifests {
             if doc.is_none() && !self.notes.iter().any(|n| n.id == id) {

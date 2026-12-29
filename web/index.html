@@ -23,6 +23,18 @@
         ><span data-t="notes"></span>
       </button>
       <h1 id="note-title" hidden></h1>
+      <button
+        id="note-open"
+        popovertarget="note-menu"
+        data-name="noteMenu"
+        hidden
+      >
+        <svg class="full" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.2" />
+          <circle cx="12" cy="12" r="1.2" />
+          <circle cx="19" cy="12" r="1.2" />
+        </svg>
+      </button>
       <div id="sync">
         <span id="message" role="status"></span>
         <button hidden id="retry" data-t="retry"></button>
@@ -76,6 +88,7 @@
         <select id="folders" data-name="folders"></select>
         <p class="muted"><b data-t="notes"></b><span id="count"></span></p>
         <nav data-name="notes"></nav>
+        <button id="trash-open" data-t="trash" disabled></button>
       </aside>
       <section aria-labelledby="note-title">
         <div id="tools" role="group" data-name="tools" hidden>
@@ -125,6 +138,13 @@
           <span
             ><span data-t="pageNumber"></span> <span id="place"></span
           ></span>
+          <button id="page-open" popovertarget="page-menu" data-name="pageMenu">
+            <svg class="full" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="5" cy="12" r="1.2" />
+              <circle cx="12" cy="12" r="1.2" />
+              <circle cx="19" cy="12" r="1.2" />
+            </svg>
+          </button>
           <button id="append">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 5v14M5 12h14" /></svg
@@ -148,18 +168,78 @@
       <span id="status" role="status"></span>
       <button id="dismiss" data-t="close"></button>
     </div>
-    <dialog id="new" aria-labelledby="new-title">
+    <div id="note-menu" popover>
+      <button id="rename" data-t="rename"></button>
+      <button id="move-note" data-t="moveNote"></button>
+      <button id="remove-note" class="bad" data-t="removeNote"></button>
+    </div>
+    <div id="page-menu" popover>
+      <p id="page-menu-title" class="muted"></p>
+      <button id="set-paper" data-t="paper"></button>
+      <button id="move-page" data-t="movePage"></button>
+      <button id="remove-page" class="bad" data-t="removePage"></button>
+    </div>
+    <dialog id="ask" aria-labelledby="ask-title">
       <form autocomplete="off">
-        <h2 id="new-title" data-t="create"></h2>
-        <label
+        <h2 id="ask-title"></h2>
+        <p data-field="text" id="ask-text"></p>
+        <label data-field="name"
           ><span data-t="title"></span
           ><input id="name" required maxlength="200"
         /></label>
+        <label data-field="folder"
+          ><span data-t="folder"></span
+          ><select id="folder"></select
+        ></label>
+        <label data-field="new-folder"
+          ><span data-t="folderName"></span
+          ><input id="folder-name" required maxlength="200"
+        /></label>
+        <label data-field="number"
+          ><span data-t="newPlace"></span
+          ><input
+            id="number"
+            type="number"
+            inputmode="numeric"
+            required
+            min="1"
+        /></label>
+        <label data-field="paper"
+          ><span data-t="paper"></span
+          ><select id="paper">
+            <option value="ruled" data-t="ruled"></option>
+            <option value="narrow" data-t="narrow"></option>
+            <option value="school" data-t="school"></option>
+            <option value="blank" data-t="blank"></option>
+            <option value="graph" data-t="graph"></option>
+            <option value="squares" data-t="squares"></option>
+            <option value="dots" data-t="dots"></option>
+            <option value="isometric" data-t="isometric"></option>
+            <option value="cornell" data-t="cornell"></option>
+            <option value="music" data-t="music"></option>
+            <option value="dark" data-t="blackboard"></option>
+            <option value="darksquares" data-t="darksquares"></option></select
+        ></label>
+        <label data-field="paper"
+          ><span data-t="side"></span
+          ><select id="side">
+            <option value="" data-t="portrait"></option>
+            <option value="landscape" data-t="landscape"></option></select
+        ></label>
         <p class="actions">
           <button type="button" id="cancel" data-t="cancel"></button>
-          <button class="primary" data-t="make"></button>
+          <button id="done"></button>
         </p>
       </form>
+    </dialog>
+    <dialog id="trash" aria-labelledby="trash-title">
+      <h2 id="trash-title" data-t="trash"></h2>
+      <p class="muted" data-t="trashText"></p>
+      <p id="trash-state" role="status"></p>
+      <ul id="deleted"></ul>
+      <p class="actions">
+        <button id="trash-close" data-t="close"></button>
+      </p>
     </dialog>
     <dialog id="lose" aria-labelledby="lose-title" aria-describedby="lose-text">
       <h2 id="lose-title" data-t="loseTitle"></h2>

@@ -1,6 +1,7 @@
 import { button, el, label, root, t, translate } from "./dom.js";
 import { connect, disconnect, isOn, post } from "./link.js";
 import * as list from "./list.js";
+import * as manage from "./manage.js";
 import * as pages from "./pages.js";
 import * as saving from "./saving.js";
 import type { Label } from "./words.js";
@@ -10,7 +11,6 @@ const IDLE = 1800000,
   OFTEN = 60000;
 const main = document.querySelector("main")!,
   form = el("login") as HTMLFormElement,
-  create = el("new") as HTMLDialogElement,
   lose = el("lose") as HTMLDialogElement;
 let session: { id: number; token: string } | undefined,
   closing = false,
@@ -48,7 +48,7 @@ function reset(error?: Label) {
   disconnect();
   session = undefined;
   closing = asking = false;
-  create.close();
+  manage.close();
   lose.close();
   saving.clear();
   pages.closeNotes();
@@ -65,7 +65,7 @@ function logout() {
   pages.input.finish();
   if (saving.pending()) {
     main.hidden = el("logout").hidden = el("note-title").hidden = true;
-    create.close();
+    manage.close();
     saving.leave();
     return;
   }
@@ -104,6 +104,7 @@ function expire() {
     reset("ended");
     return;
   }
+  manage.close();
   saving.end();
   asking = false;
   session = undefined;
@@ -147,13 +148,14 @@ function receive(data: any) {
     if (data.stale === "offline") saving.stop("offline");
     else if (data.stale !== "busy" && !saving.expired)
       label(el("status"), "stale");
-  } else if (data.failed === "gone") {
-    saving.noteIsGone();
+  } else if (saving.refusals.includes(data.failed)) {
+    saving.refuse(data.failed);
     look();
   } else if (data.failed) {
     if (!saving.expired) saving.stop(data.failed);
   } else if (data.saved) saving.saved(data.saved);
   else if (data.edited) saving.applied(data.edited);
+  else if ("deleted" in data) manage.showDeleted(data.deleted);
   else if (data.bytes || data.error) {
     pages.display(data);
     if (data.error) look(); // perhaps there is a newer version of the page
@@ -212,19 +214,6 @@ el("back").onclick = () => {
   (row ?? el("search")).focus();
 };
 
-const title = el("name") as HTMLInputElement;
-el("create").onclick = () => {
-  title.value = "";
-  create.showModal();
-};
-el("cancel").onclick = () => create.close();
-create.querySelector("form")!.onsubmit = (e) => {
-  e.preventDefault();
-  const name = title.value.trim();
-  if (!name) return;
-  create.close();
-  saving.create(name);
-};
 el("keep").onclick = () => lose.close();
 el("lose-now").onclick = () => lose.close("lose");
 el("give-up").onclick = async () => {

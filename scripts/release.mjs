@@ -15,6 +15,7 @@ const files = [
   "dom.js",
   "link.js",
   "list.js",
+  "manage.js",
   "pages.js",
   "pen.js",
   "saving.js",

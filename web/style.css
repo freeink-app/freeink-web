@@ -163,13 +163,19 @@ strong {
 #language,
 #theme,
 #logout,
-#back {
+#back,
+#note-open,
+#page-open,
+#trash-open {
   background: none;
 }
 #language:hover,
 #theme:hover,
 #logout:hover,
-#back:hover {
+#back:hover,
+#note-open:hover,
+#page-open:hover,
+#trash-open:hover {
   background: var(--hover);
 }
 
@@ -263,6 +269,15 @@ aside p {
   justify-content: space-between;
   margin: 8px 0 0;
   font-size: 13px;
+}
+/* Only the list scrolls, so what is below it stays in reach. */
+nav {
+  flex: 1 0 0;
+  min-height: 160px;
+  overflow: auto;
+  /* Room for the ring around a focused row. */
+  margin: 0 -4px;
+  padding: 4px;
 }
 nav button {
   display: block;
@@ -495,6 +510,53 @@ dialog h2 {
   overflow: auto;
   overflow-wrap: anywhere;
 }
+[popover] {
+  inset: auto;
+  width: 220px;
+  margin: 0;
+  padding: 6px;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px #1727384d;
+}
+[popover] button {
+  width: 100%;
+  justify-content: flex-start;
+  background: none;
+}
+[popover] button:hover:enabled {
+  background: var(--hover);
+}
+[popover] p {
+  margin: 4px 12px;
+  font-size: 13px;
+}
+.bad {
+  color: var(--bad);
+}
+#deleted {
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#deleted li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 4px;
+}
+#deleted span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#trash-state:empty {
+  display: none;
+}
 .actions {
   display: flex;
   justify-content: flex-end;
@@ -532,7 +594,7 @@ dialog h2 {
   }
   main.open aside,
   main:not(.open) section,
-  body:not(:has(main.open:not([hidden]))) :is(#back, #note-title),
+  body:not(:has(main.open:not([hidden]))) :is(#back, #note-title, #note-open),
   body:has(main.open:not([hidden])) :is(#logo, strong) {
     display: none;
   }
@@ -570,6 +632,13 @@ dialog h2 {
   }
   #ink button {
     width: 38px;
+  }
+}
+/* Only the sign, but the name stays for screen readers. */
+@media (max-width: 380px) {
+  #append {
+    gap: 0;
+    font-size: 0;
   }
 }
 @media (max-height: 460px) {

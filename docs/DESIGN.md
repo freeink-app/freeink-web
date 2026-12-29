@@ -194,3 +194,13 @@ Reading the canvas back at the start of a stroke stays. For a page of 1576 × 20
 `demo/src/elsewhere.rs` plays the other devices and the server in trouble. Its desktop is `freeink-sync` and `freeink-library` as the app uses them, on a library of its own. `tests/elsewhere.test.mjs` covers news, copies, failures and a restored server, `tests/touch.test.mjs` pen, palm, fingers, sessions, time limits and signing out.
 
 No offline support or durable client data. Keep lasso, text and shape tools, page management beyond adding a page, PDF import/export, .freeink files, history and Word editing on desktop. Point users there with one short line where relevant.
+
+### Stage 5 · Notes and pages
+
+Approved 2026-12-29: rename, delete, restore and move notes, choose paper, move and delete pages.
+
+- **On the newest manifest.** A task reads the manifest that the server has now, changes one field or the list of pages, and pushes it back. Titles, ink and fields from elsewhere stay. Several tabs or devices need no other merge, because the server refuses a push that has not seen the last one and the task then begins again.
+- **Deleting never takes what nobody saw.** If a page, or any part of a note, has another revision than the one shown here, nothing is deleted and the interface shows the news first. A deleted page goes in the same push as the manifest that no longer names it.
+- **Restoring** makes a new note of the last version, as the desktop does, because the mark of a deletion stays forever. Up to 1,000 parts go in one push and the manifest goes last. The revisions stay the same when a lost answer makes the client send them again. If pages are gone from the server, the others come back and the interface says so.
+- **Paper** is an edit of a page like a stroke, with undo. Pages of a PDF keep their background, and a page with something below the edge of landscape paper stays upright. The network worker has no fonts, so it estimates the height of text on the large side.
+- **Not here:** paper for all pages at once, duplicates, renaming or removing a whole folder, empty folders, dragging and small pictures of pages, and older versions. A restored note stays in the list of deleted ones, as on the desktop.
