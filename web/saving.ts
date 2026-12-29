@@ -1,7 +1,15 @@
 import { button, el, label, t } from "./dom.js";
 import { post } from "./link.js";
 import { changed } from "./covers.js";
-import { byIndex, name, selected, showAll, take, type Note } from "./list.js";
+import {
+  byIndex,
+  name,
+  selected,
+  showAll,
+  take,
+  touch,
+  type Note,
+} from "./list.js";
 import {
   arrange,
   input,
@@ -218,8 +226,10 @@ export function saved(result: {
   saving = undefined;
   working = false;
   dirty.delete(id);
-  if (result.note) {
+  if (!result.note) touch(job.index);
+  else {
     const { index } = result.note;
+    result.note.modified = Date.now();
     take([result.note]);
     if (result.copy) {
       history.delete(id);

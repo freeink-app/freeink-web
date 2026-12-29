@@ -236,6 +236,7 @@ The page gets the room, and it never moves when a tool is chosen.
 - **All notes.** Without an open note, the notes fill the window as cards with the top of their first page. `web/covers.ts` asks for one after the other and only for those in sight, with a renderer of its own. A PDF over 8 MB shows its page once somebody has opened it. With one, they are a list beside it, which can be hidden.
 - **Tools.** One row that floats over the pages, with names from 680 px. The colors stand to the left of the page from 960 px, and are behind the button with the current color below that. *View* is no tool: it never draws, and the mouse takes hold of the page.
 - **Zoom.** Ctrl and the wheel, two fingers, or the buttons. What is under the pointer stays there, and the old picture is scaled until the new one is drawn. Two fingers also work while one finger draws. The browser does not zoom the pages itself, because it would zoom the tools, too.
+- **Order.** Last changed comes first, as on the desktop. The time is that of the newest revision of any part. "Last opened" starts anew with each sign-in, and so do the order, cards or list, and the size, because nothing is stored on the computer.
 - **Pictures** can also be pasted or dropped.
 - **The app.** For a shared note, the button opens `freeink://<server>/s#<link>.<key>` where there is a mouse, and shows how to paste the link in case nothing happens. The desktop app does not know this address yet.
 - **Help.** A short guide is in the menu and below the cards, with a link to the website.

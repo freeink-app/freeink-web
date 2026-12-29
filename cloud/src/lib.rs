@@ -58,6 +58,8 @@ struct Note {
     /// Empty if it was deleted, or cannot be read here.
     pages: Vec<Uuid>,
     unreadable: bool,
+    /// In milliseconds, as the desktop writes it.
+    created: f64,
 }
 
 #[wasm_bindgen]
