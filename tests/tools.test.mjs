@@ -21,7 +21,12 @@ try {
   await page.keyboard.press("Enter");
   await canvas.waitFor();
   const at = async (x, y) => {
-    const box = await canvas.boundingBox();
+    // In one step, because a new picture of the page can take the place of the canvas.
+    const box = await page.evaluate(() => {
+      const c = document.querySelector("article:first-child canvas");
+      const { x, y, width } = c.getBoundingClientRect();
+      return { x, y, width };
+    });
     return [box.x + (x * box.width) / 816, box.y + (y * box.width) / 816];
   };
   const press = async (...points) => {
