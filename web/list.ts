@@ -1,3 +1,4 @@
+import { cover, clear as clearCovers, restart } from "./covers.js";
 import { el, t } from "./dom.js";
 
 export type Note = {
@@ -52,6 +53,7 @@ export function clear() {
   search.value = "";
   folders.replaceChildren();
   nav.replaceChildren();
+  clearCovers();
   el("count").textContent = "";
 }
 
@@ -71,6 +73,7 @@ export function listing() {
     ? (document.activeElement as HTMLElement).dataset.index
     : undefined;
   nav.replaceChildren();
+  restart();
   for (const n of notes) {
     if (!n.pages.length) continue;
     const place = n.folder ? "/" + n.folder : "-";
@@ -80,12 +83,16 @@ export function listing() {
       continue;
     const row = document.createElement("button");
     row.dataset.index = String(n.index);
-    row.textContent = name(n);
+    const title = document.createElement("span");
+    title.className = "title";
+    title.textContent = name(n);
+    row.append(title);
     const small = document.createElement("small");
     small.textContent =
       (n.word ? "Word" : count(n.pages.length)) +
       (n.folder ? " · " + n.folder : "");
     row.append(small);
+    row.prepend(cover(n));
     if (selected === n) row.setAttribute("aria-current", "true");
     nav.append(row);
     if (row.dataset.index === focused) row.focus();

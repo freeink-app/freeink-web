@@ -13,10 +13,13 @@ try {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
-  const problems = [];
+  const problems = [],
+    apps = [];
   let asked = 0;
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("request", (r) => {
+    // The desktop app of this computer gets the whole link, and no server.
+    if (r.url().startsWith("freeink:")) return apps.push(r.url());
     const { pathname } = new URL(r.url());
     const sent = r.url() + JSON.stringify(r.headers()) + r.postData();
     if (sent.includes(key)) problems.push("The key was sent");
@@ -88,6 +91,13 @@ try {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.click("header [data-to-app]");
   assert.equal(await page.inputValue("#link"), link);
+  await page.waitForSelector("#copied[data-t=copied]");
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link);
+  // Playwright leaves out what is behind the #.
+  assert.deepEqual(apps, [link.split("#")[0].replace("http:", "freeink:")]);
+  // Here is no app, and the page stays as it is.
+  await page.waitForTimeout(500);
+  assert.ok(await first.isVisible());
   await page.click("#copy");
   await page.waitForSelector("#copied[data-t=copied]");
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link);

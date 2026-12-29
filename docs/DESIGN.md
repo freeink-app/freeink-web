@@ -233,10 +233,12 @@ Approved 2026-12-29: open a share link and look at the note, without an account.
 The page gets the room, and it never moves when a tool is chosen.
 
 - **Top bar.** The note, undo and redo, and one menu for language, colors and signing out. Without notes on the screen these few buttons stand in the bar itself, by CSS alone.
-- **All notes.** Without an open note, the notes fill the window as sheets of paper. With one, they are a list beside it, which can be hidden.
+- **All notes.** Without an open note, the notes fill the window as cards with the top of their first page. `web/covers.ts` asks for one after the other and only for those in sight, with a renderer of its own. A PDF over 8 MB shows its page once somebody has opened it. With one, they are a list beside it, which can be hidden.
 - **Tools.** One row that floats over the pages, with names from 680 px. The colors stand to the left of the page from 960 px, and are behind the button with the current color below that. *View* is no tool: it never draws, and the mouse takes hold of the page.
 - **Zoom.** Ctrl and the wheel, two fingers, or the buttons. What is under the pointer stays there, and the old picture is scaled until the new one is drawn. Two fingers also work while one finger draws. The browser does not zoom the pages itself, because it would zoom the tools, too.
 - **Pictures** can also be pasted or dropped.
+- **The app.** For a shared note, the button opens `freeink://<server>/s#<link>.<key>` where there is a mouse, and shows how to paste the link in case nothing happens. The desktop app does not know this address yet.
+- **Help.** A short guide is in the menu and below the cards, with a link to the website.
 - **Page bar.** Over the lower right corner, as on the desktop. The page number leads to any page.
 - **Keys.** Those of the desktop: V, P, H, E, L, S, T, and undo and redo. Single letters count only where the page and the tools are, so they do not disturb the list or a field.
 

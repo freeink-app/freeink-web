@@ -1003,35 +1003,103 @@ body:has(main.open:not([hidden])) :is(.logo, strong) {
   }
   main:not(.open) nav {
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 14px;
-    align-content: start;
     height: 100%;
   }
   main:not(.open) :is(#links-open, #trash-open) {
     justify-self: start;
     margin: 0;
   }
-  /* A sheet of paper with the name below. */
-  main:not(.open) nav button {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-end;
-    min-height: 148px;
+  main:not(.open) #guide-open {
+    justify-self: end;
+  }
+}
+main:not(.open) nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  grid-auto-rows: max-content;
+  gap: 14px;
+  align-content: start;
+}
+/* The top of the first page, and the name below. */
+main:not(.open) nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  margin: 0;
+  padding: 0 0 10px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 1px 4px #17273820;
+  line-height: 1.35;
+}
+main:not(.open) nav button:hover {
+  box-shadow: 0 6px 18px #17273833;
+  transform: translateY(-2px);
+}
+main:not(.open) nav small {
+  margin: 2px 12px 0;
+}
+.cover {
+  display: none;
+}
+/* Paper is white in the dark, too. */
+main:not(.open) .cover {
+  display: grid;
+  place-content: center;
+  flex: none;
+  height: 150px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+  color: #5b6c86;
+  font-size: 20px;
+}
+main:not(.open) .cover:has(canvas):not([data-label]) {
+  display: block;
+}
+.cover[data-label]::before {
+  content: attr(data-label);
+}
+nav .title {
+  display: block;
+}
+main:not(.open) nav .title {
+  margin: 0 12px;
+}
+@media (max-width: 600px) {
+  main:not(.open) aside {
+    display: grid;
+    grid-template: auto auto auto minmax(0, 1fr) auto / auto auto;
+  }
+  main:not(.open) aside > :not(#links-open, #trash-open) {
+    grid-column: 1 / -1;
+  }
+  main:not(.open) nav {
+    height: 100%;
+  }
+  main:not(.open) :is(#links-open, #trash-open) {
     margin: 0;
-    padding: 12px 14px;
-    border-radius: 14px;
-    background:
-      linear-gradient(var(--panel), var(--panel)) bottom / 100% 66px no-repeat,
-      repeating-linear-gradient(var(--panel) 0 15px, var(--line) 15px 16px);
-    box-shadow: 0 1px 4px #17273820;
+    padding: 6px;
   }
-  main:not(.open) nav button:hover {
-    box-shadow: 0 6px 18px #17273833;
-    transform: translateY(-2px);
+  /* It is in the menu, too. */
+  #guide-open {
+    display: none;
   }
+}
+main.open #guide-open {
+  display: none;
+}
+#guide-open {
+  justify-content: flex-start;
+  margin: 0 -4px;
+  background: none;
+}
+#guide-open:hover {
+  background: var(--hover);
 }
 @media (max-width: 600px) {
   header,
@@ -1066,6 +1134,9 @@ body:has(main.open:not([hidden])) :is(.logo, strong) {
     right: 8px;
   }
   #fit,
+  body:has(:is(#login, #visit, main.visiting):not([hidden]))
+    #app-menu
+    [data-guide],
   strong,
   body:has(main.visiting:not([hidden])) :is(#language, #theme) {
     display: none;
@@ -1075,4 +1146,25 @@ body:has(main.open:not([hidden])) :is(.logo, strong) {
   body:has(main:not([hidden])) {
     min-height: 460px;
   }
+}
+
+#guide {
+  width: min(560px, 94%);
+}
+dl {
+  margin: 14px 0;
+}
+dt {
+  font-weight: 600;
+}
+dd {
+  margin: 2px 0 12px;
+  color: var(--muted);
+}
+ol {
+  margin: 14px 0;
+  padding-left: 22px;
+}
+li + li {
+  margin-top: 6px;
 }

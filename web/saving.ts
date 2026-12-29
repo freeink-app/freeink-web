@@ -1,5 +1,6 @@
 import { button, el, label, t } from "./dom.js";
 import { post } from "./link.js";
+import { changed } from "./covers.js";
 import { byIndex, name, selected, showAll, take, type Note } from "./list.js";
 import {
   arrange,
@@ -198,6 +199,7 @@ export function applied(data: Place & { history: number; refresh: boolean }) {
   if (data.history & 12)
     label(el("status"), data.history & 4 ? "tooLow" : "paperOfPdf");
   dirty.set(key(data), { index: data.index, page: data.page });
+  changed(data);
   if (data.refresh) repaint(data);
   else request();
   status();
@@ -271,6 +273,7 @@ export function news(data: News) {
     const place = { index, page };
     history.delete(key(place));
     waiting.set(key(place), place);
+    changed(place);
   }
   for (const [index, page] of data.lost)
     dirty.set(index + "/" + page, { index, page });

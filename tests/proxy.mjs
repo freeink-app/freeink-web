@@ -197,7 +197,7 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   );
   assert.ok(
     await p
-      .locator("canvas")
+      .locator("article canvas")
       .first()
       .evaluate((c) => c.width === c.clientWidth * 2),
   );
@@ -209,7 +209,7 @@ ProxyPassReverse "/v1/" "${backend}v1/"
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await p.click("#more");
-  await p.waitForSelector("canvas");
+  await p.waitForSelector("article canvas");
   await audit();
   await p.click("#back");
   await p.waitForSelector("nav button:focus");
@@ -228,7 +228,7 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   await p.click("#enter");
   await p.waitForSelector("#create:enabled");
   await p.locator("nav button").filter({ hasText: "Bài tập" }).click();
-  await p.waitForSelector("canvas");
+  await p.waitForSelector("article canvas");
   const cdp = await p.context().newCDPSession(p);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   const frames = await p.evaluate(async () => {
@@ -246,7 +246,7 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   console.log("Chrome 4x CPU slowdown scroll p95 ms", Math.round(frames));
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await p.locator("nav button").filter({ hasText: "Note 010" }).click();
-  await p.waitForSelector("canvas");
+  await p.waitForSelector("article canvas");
   await p.click("#pen");
   await p.waitForSelector("#pen[aria-pressed=true]");
   const box = await p.locator("article").first().boundingBox();

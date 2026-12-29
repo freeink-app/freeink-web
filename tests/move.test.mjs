@@ -16,7 +16,7 @@ test("the pages follow the mouse and the fingers", async (t) => {
     // All notes first, and nothing else.
     assert.ok(await page.isHidden("section"));
     await open(page, "Note 010");
-    await page.locator("canvas").first().waitFor();
+    await page.locator("article canvas").first().waitFor();
     return page;
   };
   const first = (page) => page.locator("article").first();
