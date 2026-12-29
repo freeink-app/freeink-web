@@ -1,6 +1,7 @@
 //! Online protocol 1 client. All secrets stay in the network worker.
 mod manage;
 mod news;
+mod objects;
 mod share;
 mod visit;
 mod write;
@@ -77,6 +78,8 @@ pub struct Reader {
     pending: Option<write::Upload>,
     copy: Option<share::Copy>,
     pdf: Option<FileRef>,
+    /// The pictures of the last pages, by their first object.
+    pictures: HashMap<Hash, Vec<u8>>,
 }
 
 const TOO_LARGE: &str = "page size";
@@ -159,6 +162,7 @@ impl Reader {
             pending: None,
             copy: None,
             pdf: None,
+            pictures: Default::default(),
         }
     }
     /// Where the worker can get these objects before they are asked for one by one.
@@ -213,7 +217,7 @@ impl Reader {
             left = left
                 .checked_sub(picture.size)
                 .ok_or(Error::Damaged("picture size"))?;
-            file(&mut self.api, picture)
+            self.picture(picture)
         })
         .map_err(code)?;
         self.pdf = if part.doc["pdf"].is_null() {

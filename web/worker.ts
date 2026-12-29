@@ -311,6 +311,14 @@ async function handle(data: any) {
     } catch {
       postMessage({ deleted: null });
     }
+  } else if (data.pick) {
+    const { index, page, area, turn } = data.pick;
+    try {
+      const picked = JSON.parse(reader.pick(index, page, area));
+      postMessage({ picked: { ...picked, turn } });
+    } catch (error) {
+      postMessage({ failed: reason(error) });
+    }
   } else if (data.links) await links();
   else if (data.share) await links(() => share(data.share));
   else if (data.endLink) await links(() => reader!.end_link(data.endLink));

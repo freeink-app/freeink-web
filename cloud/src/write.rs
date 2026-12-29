@@ -25,9 +25,11 @@ pub(super) struct Draft {
     undo: Vec<Change>,
     redo: Vec<Change>,
 }
-enum Change {
+pub(super) enum Change {
     Stroke(Value),
     Mask(Value, Vec<usize>),
+    /// Their places, before and after. `null` if it is gone then.
+    Items(Vec<(usize, Value, Value)>),
     /// The fields of `PAPER`, before and after.
     Paper([Value; 2], [Value; 2]),
 }
@@ -80,6 +82,22 @@ impl Change {
                     items.push(s.clone())
                 } else {
                     items.pop();
+                }
+            }
+            Self::Items(all) if forward => {
+                for (i, _, after) in all.iter().rev() {
+                    match after {
+                        Value::Null => drop(items.remove(*i)),
+                        after => items[*i] = after.clone(),
+                    }
+                }
+            }
+            Self::Items(all) => {
+                for (i, before, after) in all {
+                    match after {
+                        Value::Null => items.insert(*i, before.clone()),
+                        _ => items[*i] = before.clone(),
+                    }
                 }
             }
             Self::Mask(mask, indices) => {
@@ -136,7 +154,13 @@ impl Draft {
                     return Ok(0);
                 }
                 Change::Paper(before, after)
-            } else if value["kind"] == "stroke" {
+            } else if value["do"].is_string() {
+                let what: objects::Do = serde_json::from_value(value).map_err(|_| invalid())?;
+                match what.change(items)? {
+                    Some(change) => change,
+                    None => return Ok(0),
+                }
+            } else if value["kind"].is_string() {
                 value["id"] = json!(Uuid::new_v4());
                 Change::Stroke(value)
             } else {
@@ -218,6 +242,25 @@ impl Reader {
     pub(super) fn original(&mut self, page: Page) -> Result<(Part, Uuid, u64), Error> {
         let r = self.current(page).ok_or_else(invalid)?.clone();
         Ok((read(&mut self.api, &self.key, &r)?, r.rev, r.seq))
+    }
+    /// What somebody writes on begins as it was on the server.
+    pub(super) fn draft(&mut self, key: Page) -> Result<&mut Draft, Error> {
+        if !self.drafts.contains_key(&key) {
+            let (base, rev, seq) = self.original(key)?;
+            self.drafts.insert(
+                key,
+                Draft {
+                    local: base.clone(),
+                    base,
+                    rev,
+                    seq,
+                    lost: false,
+                    undo: vec![],
+                    redo: vec![],
+                },
+            );
+        }
+        self.drafts.get_mut(&key).ok_or_else(invalid)
     }
     pub(super) fn upload(&mut self, note: Uuid, part: Uuid, doc: &Part) -> Result<PushPart, Error> {
         let rev = Uuid::new_v4();
@@ -483,23 +526,17 @@ impl Reader {
     /// Whether there is something to undo (1) and to redo (2), and why the paper stays as it is.
     pub fn edit(&mut self, index: usize, page: &str, cmd: &str) -> Result<u8, JsError> {
         let key = (index, page.parse()?);
-        if !self.drafts.contains_key(&key) {
-            let (base, rev, seq) = self.original(key).map_err(code)?;
-            self.drafts.insert(
-                key,
-                Draft {
-                    local: base.clone(),
-                    base,
-                    rev,
-                    seq,
-                    lost: false,
-                    undo: vec![],
-                    redo: vec![],
-                },
-            );
-        }
-        let d = self.drafts.get_mut(&key).unwrap();
-        let refused = d.change(cmd).map_err(code)?;
+        let new = serde_json::from_str::<Value>(cmd).unwrap_or_default();
+        let is_ink = new["kind"].is_null() || new["kind"] == "stroke";
+        let refused = if is_ink {
+            self.draft(key).and_then(|d| d.change(cmd))
+        } else {
+            objects::check(&new)
+                .and_then(|()| self.store_picture(key, new))
+                .and_then(|item| self.draft(key)?.change(&item.to_string()))
+        };
+        let refused = refused.map_err(code)?;
+        let d = &self.drafts[&key];
         Ok(refused + u8::from(!d.undo.is_empty()) + 2 * u8::from(!d.redo.is_empty()))
     }
     /// Forgets what was not saved on this page.

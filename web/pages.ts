@@ -1,6 +1,7 @@
 import { el, label, t } from "./dom.js";
 import { post } from "./link.js";
 import { name, select, selected, type Note } from "./list.js";
+import { readPicture, type Picked } from "./objects.js";
 import { pen } from "./pen.js";
 
 const pages = el("pages"),
@@ -28,6 +29,11 @@ const cards = () => Array.from(pages.children) as HTMLElement[];
 const cardOf = (page: string) => cards().find((c) => c.dataset.page === page);
 const drawn = (card: Element) => card.querySelector("canvas");
 
+export const picked = (data: Picked) => input.picked(data);
+// What the worker has drawn by now.
+const settled = (card: HTMLElement) =>
+  card.querySelectorAll(".late").forEach((layer) => layer.remove());
+
 let held = (_: Place) => false;
 export let input: ReturnType<typeof pen>;
 // `commit` gets a finished stroke, or nothing if it was given up. While the worker does not know
@@ -38,11 +44,50 @@ export function write(
   commit: (place: Place, command?: string) => void,
 ) {
   held = isHeld;
-  input = pen(pages, enabled, (card, command) => {
-    if (command && card === active) spoiled = true;
-    commit({ index: selected!.index, page: card.dataset.page! }, command);
-    request();
+  const place = (card: HTMLElement) => ({
+    index: selected!.index,
+    page: card.dataset.page!,
   });
+  const finished = (card: HTMLElement, command?: string) => {
+    if (command && card === active) spoiled = true;
+    commit(place(card), command);
+    request();
+  };
+  input = pen(pages, enabled, finished, (card, turn, area) =>
+    post({ pick: { ...place(card), area: JSON.stringify(area), turn } }),
+  );
+  const file = el("image-file") as HTMLInputElement;
+  el("image").onclick = () => {
+    input.finish();
+    file.click();
+  };
+  file.onchange = async () => {
+    const [chosen] = file.files!,
+      card = here(),
+      note = selected;
+    file.value = "";
+    if (!chosen || !card) return;
+    const box = view.getBoundingClientRect(),
+      top = card.getBoundingClientRect().top,
+      height = Number(drawn(card)?.dataset.height ?? 1056),
+      scale = 816 / card.clientWidth;
+    const picture = await readPicture(chosen).catch(() => undefined);
+    if (!picture) return label(el("status"), "badPicture");
+    if (selected !== note || !card.isConnected || !enabled()) return;
+    const by = Math.min(
+      1,
+      500 / picture.width,
+      (height * 0.6) / picture.height,
+    );
+    const w = picture.width * by,
+      h = picture.height * by;
+    const middle = (box.top + box.height / 2 - top) * scale;
+    const y = Math.min(height - h, Math.max(0, middle - h / 2));
+    const { src } = picture;
+    const item = { kind: "image", src, x: (816 - w) / 2, y, w, h };
+    finished(card, JSON.stringify(item));
+    input.select();
+  };
 }
 
 function describe(card: HTMLElement) {
@@ -191,6 +236,7 @@ function load() {
       (card.dataset.ready !== undefined || drawn(card))
     ) {
       card.removeAttribute("data-ready");
+      settled(card);
       drawn(card)?.remove();
       label(card.firstElementChild as HTMLElement);
     }
@@ -223,6 +269,7 @@ export function display(data: Page) {
     Number(card.dataset.width) === card.clientWidth
   ) {
     card.dataset.ready = data.error ? "error" : "";
+    settled(card);
     label(
       card.firstElementChild as HTMLElement,
       data.error ? "page" : data.warning ? "warning" : undefined,

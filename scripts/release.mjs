@@ -16,6 +16,7 @@ const files = [
   "link.js",
   "list.js",
   "manage.js",
+  "objects.js",
   "pages.js",
   "pen.js",
   "saving.js",
@@ -48,7 +49,7 @@ const entry = html.replace(
   /(href|src)="(\w+\.(?:js|css))"/g,
   `$1="/app/${id}/$2"`,
 );
-if (entry.split(id).length !== 13) throw Error("Check entry points");
+if (entry.split(id).length !== 14) throw Error("Check entry points");
 const file = join(root, id + ".html");
 writeFileSync(file + ".tmp", entry);
 renameSync(file + ".tmp", file);

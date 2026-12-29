@@ -306,6 +306,7 @@ async fn main() {
         "link.js",
         "list.js",
         "manage.js",
+        "objects.js",
         "pages.js",
         "pen.js",
         "saving.js",

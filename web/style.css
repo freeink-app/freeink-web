@@ -414,6 +414,10 @@ section {
   padding-left: 8px;
   border-left: 1px solid var(--line);
 }
+#shape-kind {
+  width: auto;
+  margin-right: 8px;
+}
 #ink i {
   width: 12px;
 }
@@ -521,6 +525,77 @@ canvas {
 .drawing.fingers-scroll canvas {
   touch-action: auto;
 }
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.layer svg {
+  width: 100%;
+  height: 100%;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.lasso {
+  stroke: #397cda;
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.layer textarea {
+  position: absolute;
+  overflow: hidden;
+  resize: none;
+  padding: 0;
+  border: 0;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  line-height: 1.44;
+  font-family: "Noto Sans", sans-serif;
+  pointer-events: auto;
+}
+.late textarea {
+  outline: 0;
+}
+.selection {
+  position: absolute;
+  outline: 2px dashed #397cda;
+  background: #397cda18;
+  cursor: move;
+  touch-action: none;
+  pointer-events: auto;
+}
+.selection i {
+  position: absolute;
+  right: -11px;
+  bottom: -11px;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #397cda;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.lifted {
+  position: absolute;
+  height: 100%;
+  opacity: 0.75;
+}
+.bar {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.bar.below {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
 footer {
   white-space: nowrap;
   display: flex;
@@ -695,6 +770,7 @@ dialog h2 {
     font-size: 11px;
   }
   #ink {
+    flex-wrap: wrap;
     width: 100%;
     justify-content: center;
     border: 0;
