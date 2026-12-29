@@ -274,7 +274,7 @@ for (const b of document.querySelectorAll<HTMLElement>("[data-to-app]"))
     // does nothing or says that it does not know the address.
     const canTry = matchMedia("(pointer: fine)").matches;
     el("by-itself").hidden = !canTry;
-    if (canTry) location.href = address.value.replace(/^https?:/, "freeink:");
+    if (canTry) location.href = `freeink://${location.host}/s${location.hash}`;
   };
 function copy() {
   address.select();
