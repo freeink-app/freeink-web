@@ -213,4 +213,7 @@ Approved 2026-12-29: open a share link and look at the note, without an account.
 - **The same reader.** A link becomes a list with one note, so pages, PDFs, zoom and the separate decoder are the ones for one's own notes. Only the pages in sight are fetched. `share::open` of freeink-sync would bring up to 1 GB before the first page shows.
 - **From a stranger.** Besides the limits for one's own notes: 16 MB for an unpacked page, checked before it is parsed, no page twice, and at most 200 letters of the title.
 - **Another copy.** If an object is gone, the page asks for the link once more. It shows the new copy, or says that the link has ended.
-- **Not here:** making, listing and ending links, keeping a copy in an account, and Word notes.
+- **Making links.** Approved 2026-12-29, with the words and choices of the desktop. The worker makes the copy of what the server has, 12 parts at a time, once nothing is unsaved. The limits are those for opening. The folder, unknown fields of the manifest, times and files that no page shows stay out. PDFs and pictures are named, not sent again. Closing the window stops it before the link shows anything.
+- **Its key is in the window**, too, because somebody has to copy the address. It opens that copy and nothing else. Every device makes the address again from the account key, so nothing is stored.
+- **Revisions are new for each copy**, because the function of freeink-sync that makes them from the content is private. So an update sends all pages again.
+- **Not here:** keeping a copy in an account, and Word notes. The warning about PDFs and rubbed-out ink always shows, since finding out would need every page.

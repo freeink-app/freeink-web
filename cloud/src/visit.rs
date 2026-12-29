@@ -10,7 +10,7 @@ use std::io;
 
 /// Bytes of a page when it is unpacked, as in `share.rs` of freeink-sync. Parsed, it takes 20 times
 /// the memory.
-const MAX_PAGE: u64 = 16 * 1024 * 1024;
+pub(super) const MAX_PAGE: u64 = 16 * 1024 * 1024;
 
 /// Opens a part of a link, if it is not too large when unpacked.
 // shortcut: `Part::open` allows 512 MB, so this unpacks twice. Not needed once `open_within` of

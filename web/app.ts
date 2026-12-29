@@ -1,9 +1,10 @@
-import { button, el, label, root, t, translate } from "./dom.js";
+import { button, copyText, el, label, root, t, translate } from "./dom.js";
 import { connect, disconnect, isOn, post, prepare } from "./link.js";
 import * as list from "./list.js";
 import * as manage from "./manage.js";
 import * as pages from "./pages.js";
 import * as saving from "./saving.js";
+import * as share from "./share.js";
 import type { Label } from "./words.js";
 
 const IDLE = 1800000,
@@ -58,6 +59,7 @@ function reset(error?: Label) {
   main.classList.remove("visiting");
   label(el("logout").lastElementChild as HTMLElement, "exit");
   manage.close();
+  share.close();
   lose.close();
   toApp.close();
   saving.clear();
@@ -88,6 +90,7 @@ function logout() {
   if (saving.pending()) {
     main.hidden = el("logout").hidden = el("note-title").hidden = true;
     manage.close();
+    share.close();
     saving.leave();
     return;
   }
@@ -128,6 +131,7 @@ function expire() {
     return;
   }
   manage.close();
+  share.close();
   saving.end();
   asking = false;
   session = undefined;
@@ -221,6 +225,9 @@ function receive(data: any) {
     if (!saving.expired) saving.stop(data.failed);
   } else if (data.saved) saving.saved(data.saved);
   else if (data.edited) saving.applied(data.edited);
+  else if (data.links) share.showLinks(data.links);
+  else if (data.linksFailed) share.linksFailed(data.linksFailed);
+  else if (data.sharing) share.sharing(data.sharing);
   else if ("deleted" in data) manage.showDeleted(data.deleted);
   else if (data.bytes || data.error) {
     pages.display(data);
@@ -259,16 +266,9 @@ for (const b of document.querySelectorAll<HTMLElement>("[data-to-app]"))
     label(el("copied"));
     toApp.showModal();
   };
-el("copy").onclick = async () => {
+el("copy").onclick = () => {
   address.select();
-  const done = navigator.clipboard?.writeText(address.value);
-  label(
-    el("copied"),
-    await (done ?? Promise.reject()).then(
-      () => "copied" as const,
-      () => "notCopied" as const,
-    ),
-  );
+  copyText(address.value, el("copied"));
 };
 el("to-app-close").onclick = () => toApp.close();
 form.onsubmit = (e) => {

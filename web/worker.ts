@@ -29,6 +29,27 @@ function bring(path: string) {
   brought.set(path, object);
   return (object.done = get(object));
 }
+// While a note is shared, what Rust sends is sent together, too.
+let uploads: Promise<void>[] | undefined;
+const problems: Record<string, string> = {
+  quota_exceeded: "full",
+  too_large: "large",
+  too_many_requests: "busy",
+};
+async function put(path: string, body: Uint8Array<ArrayBuffer>) {
+  const answer = await fetch(path, {
+    method: "PUT",
+    body,
+    headers: { Authorization: "Bearer " + token },
+    signal: AbortSignal.timeout(OBJECT_TIME),
+  }).catch(() => {
+    throw Error("offline");
+  });
+  if (answer.ok) return;
+  if (answer.status === 401) postMessage({ expired: true });
+  const failure = await answer.json().catch(() => ({}));
+  throw Error(problems[failure.error] ?? "refused");
+}
 async function bringAll(paths: string[]) {
   const left = paths.values();
   const some = async () => {
@@ -49,6 +70,12 @@ Object.assign(globalThis, {
       brought.delete(path);
       statusCode = 200;
       return bytes;
+    }
+    if (uploads && method === "PUT" && path.startsWith("/v1/objects/")) {
+      // `body` is a piece of the memory of Rust.
+      uploads.push(put(path, body.slice()));
+      statusCode = 204;
+      return new Uint8Array();
     }
     const xhr = new XMLHttpRequest();
     xhr.open(method, path, false);
@@ -191,6 +218,44 @@ async function draw(data: {
   }
 }
 
+// The note as the server has it now, after its last news.
+let stopped = 0;
+async function share(data: {
+  index: number;
+  link?: string;
+  days: number;
+  turn: number;
+}) {
+  const isOver = () => data.turn <= stopped;
+  if (isOver()) return;
+  news();
+  const count = reader!.share(data.index, data.link);
+  for (let done = 0; done < count;) {
+    postMessage({ sharing: [done, count] });
+    const some = Math.min(AT_ONCE, count - done);
+    await bringAll(reader!.share_paths(some));
+    if (isOver()) return;
+    uploads = [];
+    const sent = uploads;
+    try {
+      for (let n = 0; n < some; n++) reader!.share_part();
+    } finally {
+      uploads = undefined;
+      await Promise.all(sent);
+    }
+    done += some;
+  }
+  if (!isOver()) reader!.share_done(data.days);
+}
+async function links(before?: () => unknown) {
+  try {
+    await before?.();
+    postMessage({ links: JSON.parse(reader!.links(location.origin)) });
+  } catch (error) {
+    postMessage({ linksFailed: reason(error) });
+  }
+}
+
 async function handle(data: any) {
   if (data.logout) {
     decoder?.terminate();
@@ -246,11 +311,19 @@ async function handle(data: any) {
     } catch {
       postMessage({ deleted: null });
     }
-  } else if (data.giveUp) reader.give_up(data.giveUp.index, data.giveUp.page);
+  } else if (data.links) await links();
+  else if (data.share) await links(() => share(data.share));
+  else if (data.endLink) await links(() => reader!.end_link(data.endLink));
+  else if (data.giveUp) reader.give_up(data.giveUp.index, data.giveUp.page);
   else await draw(data);
 }
 // One after the other, as they came.
 let last: Promise<void> = Promise.resolve();
 onmessage = ({ data }) => {
+  if (data.logout) stopped = Infinity;
+  if ("stopShare" in data) {
+    stopped = data.stopShare;
+    return;
+  }
   last = last.catch(() => {}).then(() => handle(data));
 };

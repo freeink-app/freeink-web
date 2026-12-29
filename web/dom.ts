@@ -12,6 +12,18 @@ export function label(node: HTMLElement, key?: Label) {
   node.textContent = key ? t(key) : "";
 }
 
+export async function copyText(text: string, state: HTMLElement) {
+  label(state);
+  const done = navigator.clipboard?.writeText(text) ?? Promise.reject();
+  label(
+    state,
+    await done.then(
+      () => "copied" as const,
+      () => "notCopied" as const,
+    ),
+  );
+}
+
 export function translate(language: "en" | "vi") {
   root.lang = language;
   for (const node of document.querySelectorAll<HTMLElement>("[data-t]"))

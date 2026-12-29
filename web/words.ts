@@ -90,6 +90,60 @@ export const words = {
   ],
   visiting: ["Shared note, read only", "Ghi chú được chia sẻ, chỉ xem"],
 
+  // Sharing, with the words of the desktop app
+  share: ["Share a note", "Chia sẻ ghi chú"],
+  shareText: [
+    "Whoever has the link can open a copy of this note, without an account. Nobody sees what you write later.",
+    "Ai có liên kết đều mở được một bản sao của ghi chú này, không cần tài khoản. Những gì bạn viết sau đó sẽ không ai thấy.",
+  ],
+  shareHidden: [
+    "If the note has a PDF, the whole file goes along, also pages that you deleted from the note. Ink that you erased in part is hidden, but still in the copy, and somebody who knows how can see it.",
+    "Nếu ghi chú có tệp PDF, toàn bộ tệp sẽ được gửi kèm, kể cả những trang bạn đã xóa khỏi ghi chú. Nét chỉ tẩy một phần thì phần đã tẩy bị ẩn đi, nhưng vẫn nằm trong bản sao, và người rành kỹ thuật có thể xem lại được.",
+  ],
+  worksFor: ["The link works for", "Liên kết dùng được trong"],
+  updateFor: [
+    "After an update it works for",
+    "Sau khi cập nhật, dùng được thêm",
+  ],
+  days: ["{days} days", "{days} ngày"],
+  createLink: ["Create link", "Tạo liên kết"],
+  updateLink: ["Update the copy", "Cập nhật bản sao"],
+  endLink: ["End link", "Gỡ liên kết"],
+  endsSoon: ["Ends soon", "Sắp hết hạn"],
+  daysLeft: ["Works for {days} more days", "Còn {days} ngày"],
+  sending: ["Sending…", "Đang gửi…"],
+  links: ["Shared links", "Liên kết đã chia sẻ"],
+  linksText: [
+    "Whoever opened one before you end it may have kept a copy.",
+    "Ai đã mở trước khi bạn gỡ thì có thể vẫn giữ bản sao của họ.",
+  ],
+  linksEmpty: ["You do not share any notes.", "Bạn chưa chia sẻ ghi chú nào."],
+  linkElsewhere: ["Note that is not here", "Ghi chú không có ở đây"],
+  noLinks: [
+    "This server cannot share notes.",
+    "Máy chủ này chưa hỗ trợ chia sẻ ghi chú.",
+  ],
+  shareBusy: [
+    "The server is busy. Try again in a minute.",
+    "Máy chủ đang bận. Vui lòng chờ một phút rồi thử lại.",
+  ],
+  shareGone: [
+    "The note or the link is no longer on the server. Close this window and try again.",
+    "Ghi chú hoặc liên kết không còn trên máy chủ. Hãy đóng cửa sổ này rồi thử lại.",
+  ],
+  shareLarge: [
+    "This note is too large for a link.",
+    "Ghi chú này quá lớn nên không chia sẻ bằng liên kết được.",
+  ],
+  shareFull: [
+    "Your cloud storage is full, or you have too many links. End links that you do not need.",
+    "Dung lượng đám mây đã đầy, hoặc bạn có quá nhiều liên kết. Hãy gỡ bớt liên kết không cần.",
+  ],
+  shareFailed: [
+    "This did not work. Try again later.",
+    "Chưa làm được. Hãy thử lại sau.",
+  ],
+
   // The state of saving
   waiting: ["Saving…", "Đang lưu…"],
   saved: ["Saved", "Đã lưu"],
