@@ -1,8 +1,6 @@
-import { writing } from "./write.mjs";
+import { launch, sign, start } from "./start.mjs";
 import assert from "node:assert/strict";
-
-import { spawn, execFileSync } from "node:child_process";
-import { once } from "node:events";
+import { execFileSync } from "node:child_process";
 import { chromium, firefox, webkit } from "playwright-core";
 
 const binary = "target/debug/web-demo";
@@ -10,12 +8,8 @@ const reference = execFileSync(binary, ["--reference"], {
   maxBuffer: 4_000_000,
 });
 assert.equal(reference.length, 816 * 1056 * 4);
-const server = spawn(binary, ["--test"], {
-  stdio: ["pipe", "pipe", "inherit"],
-});
+const { url, stop } = await start();
 try {
-  const url = (await once(server.stdout, "data"))[0].toString().trim();
-  assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
   const info = await fetch(url + "v1/server");
   assert.equal(info.headers.get("access-control-allow-origin"), null);
   assert.equal(info.headers.get("cache-control"), "no-store");
@@ -24,11 +18,7 @@ try {
     ? [chromium, firefox, webkit]
     : [chromium];
   for (const engine of engines.reverse()) {
-    const browser = await engine.launch(
-      engine === chromium && !process.env.GITHUB_ACTIONS
-        ? { channel: process.env.EDGE ? "msedge" : "chrome" }
-        : {},
-    );
+    const browser = await launch(engine);
     try {
       const page = await (await browser.newContext()).newPage();
       page.setDefaultTimeout(12000);
@@ -62,11 +52,8 @@ try {
       const note = (name) =>
         page.locator("nav button").filter({ hasText: name }).click();
       const first = page.locator("article:first-child canvas");
-      await page.fill("#user", "demo");
-      await page.fill("#password", "made-up-password");
-      const start = performance.now();
-      await click("#enter");
-      await page.waitForSelector("nav button");
+      const begin = performance.now();
+      await sign(page);
       const signed = performance.now();
       assert.equal(await page.locator("nav button").count(), 200);
       assert.equal(await page.inputValue("#password"), "");
@@ -79,7 +66,7 @@ try {
       await first.waitFor();
       console.log(
         "list / first page ms",
-        Math.round(signed - start),
+        Math.round(signed - begin),
         Math.round(performance.now() - opened),
       );
       assert.equal(await page.locator("article").count(), 200);
@@ -204,8 +191,8 @@ try {
           document.dispatchEvent(new Event("visibilitychange"));
         });
       } else await click("#logout");
-      await page.waitForSelector("form");
-      assert.equal(await page.textContent("#status"), "");
+      await page.waitForSelector("#enter:enabled");
+      assert.equal(await page.textContent("#login-state"), "");
       assert.equal(await page.locator("article,nav button").count(), 0);
       assert.ok(
         await page.evaluate(
@@ -215,16 +202,6 @@ try {
       if (engine === chromium) {
         assert.ok(ended);
         assert.ok(changes >= 2);
-        writer = true;
-        await page.fill("#user", "demo");
-        await page.fill("#password", "made-up-password");
-        await click("#enter");
-        await page.waitForSelector("nav button");
-        await writing(page, url, async () => {
-          const ready = once(server.stdout, "data");
-          server.stdin.end("go\n");
-          await ready;
-        });
         await page.route("**/v1/changes?*", async (route) => {
           const response = await route.fetch();
           const body = await response.json();
@@ -238,7 +215,7 @@ try {
           () => document.querySelector("#enter").disabled === false,
         );
         assert.equal(await page.locator("nav button").count(), 0);
-        assert.ok(await page.textContent("#status"));
+        assert.ok(await page.textContent("#login-state"));
       }
       assert.deepEqual(problems, []);
     } finally {
@@ -246,5 +223,5 @@ try {
     }
   }
 } finally {
-  server.kill("SIGINT");
+  stop();
 }

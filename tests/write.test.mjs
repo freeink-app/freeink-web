@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
+import { launch, open as note, sign, start } from "./start.mjs";
 
-export async function writing(page, url, desktop) {
-  const context = page.context();
-  const sign = async (p) => {
-    await p.goto(url);
-    await p.fill("#user", "demo");
-    await p.fill("#password", "made-up-password");
-    await p.click("#enter");
-    await p.waitForSelector("nav button");
-  };
+const { url, tell, stop } = await start();
+const browser = await launch();
+try {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const problems = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.setDefaultTimeout(12000);
+  await sign(page, url);
   const other = await context.newPage();
-  await sign(other);
+  await sign(other, url);
   await other.waitForSelector("#message[data-t=readonly]");
   assert.ok(await other.isDisabled("#create"));
   const canvas = "article:first-child canvas";
@@ -77,12 +78,16 @@ export async function writing(page, url, desktop) {
       },
       [x, y],
     );
-  const note = (p, name) =>
-    p.locator("nav button").filter({ hasText: name }).click();
+  const shows = async (x, y, ink = true) => {
+    await page.waitForSelector(canvas);
+    for (let i = 0; i < 100 && (await width(x, y)) > 0 !== ink; i++)
+      await page.waitForTimeout(50);
+    assert.equal((await width(x, y)) > 0, ink, `ink at ${x}, ${y}`);
+  };
   await note(page, "Bài tập");
   await page.waitForSelector(canvas);
   await tool("pen");
-  await desktop();
+  await tell("change");
   let pushTime = 0;
   page.on("request", (r) => {
     if (r.url().endsWith("/v1/push")) pushTime = performance.now();
@@ -95,23 +100,19 @@ export async function writing(page, url, desktop) {
   console.log("rest to push ms", Math.round(delay));
   assert.ok(delay > 750 && delay < 3000);
   await page.waitForSelector("#status[data-t=merged]");
-  await page.waitForSelector(canvas);
-  assert.ok((await width(480, 370)) > 0);
+  await shows(480, 370);
   assert.ok((await width(480, 300)) > 0);
   assert.ok(await page.locator("article:first-child span").textContent());
   await tool("eraser");
   await stroke(page, 300);
   await page.waitForSelector("#undo:enabled");
-  await page.waitForSelector(canvas);
-  assert.equal(await width(480, 300), 0);
+  await shows(480, 300, false);
   await page.click("#undo");
   await page.waitForSelector("#redo:enabled");
-  await page.waitForSelector(canvas);
-  assert.ok((await width(480, 300)) > 0);
+  await shows(480, 300);
   await page.click("#redo");
   await page.waitForSelector("#undo:enabled");
-  await page.waitForSelector(canvas);
-  assert.equal(await width(480, 300), 0);
+  await shows(480, 300, false);
   await tool("highlighter");
   await stroke(page, 420);
   assert.ok(
@@ -124,16 +125,17 @@ export async function writing(page, url, desktop) {
   await note(page, "Note 004");
   await page.waitForSelector(canvas);
   await tool("pen");
+  await tell("change");
   await stroke(page, 300);
   await done();
   await page.waitForSelector("#status[data-t=copy]");
-  await page.waitForSelector(canvas);
-  assert.ok((await width(480, 300)) > 0);
+  await shows(480, 300);
   assert.equal(await page.locator("nav button").count(), 201);
   await page.waitForSelector("#create:enabled");
-  page.once("dialog", (d) => d.accept("Scratch"));
   await page.click("#create");
-  await note(page, "Scratch");
+  await page.fill("#name", "Scratch");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#create:enabled");
   await page.waitForSelector(canvas);
   await page.click("#append");
   await page.waitForSelector("article:nth-child(2) canvas");
@@ -178,7 +180,7 @@ export async function writing(page, url, desktop) {
   await other.waitForSelector(canvas);
   await done();
   await other.click("#logout");
-  await other.waitForSelector("form");
+  await other.waitForSelector("#enter:enabled");
   await other.close();
   await page.route(
     "**/v1/push",
@@ -195,7 +197,7 @@ export async function writing(page, url, desktop) {
   await page.fill("#user", "someone-else");
   await page.fill("#password", "wrong");
   await page.click("#enter");
-  await page.waitForSelector("#message[data-t=wrong]");
+  await page.waitForSelector("#login-state[data-t=wrong]");
   await page.fill("#user", "demo");
   await page.fill("#password", "made-up-password");
   await page.click("#enter");
@@ -208,8 +210,8 @@ export async function writing(page, url, desktop) {
   await context.setOffline(false);
   await done();
   await page.click("#logout");
-  await page.waitForSelector("form");
-  await sign(page);
+  await page.waitForSelector("#enter:enabled");
+  await sign(page, url);
   await note(page, "Scratch");
   await page.waitForSelector(canvas);
   assert.equal(await page.locator("article").count(), 2);
@@ -220,9 +222,12 @@ export async function writing(page, url, desktop) {
   await note(page, "Bài tập");
   await page.waitForSelector(canvas);
   await note(page, "Scratch");
-  await page.waitForSelector(canvas);
-  assert.ok((await width(480, 350)) > 0);
+  await shows(480, 350);
   await page.waitForSelector("#message[data-t=waiting]");
   await page.click("#logout");
-  await page.waitForSelector("form");
+  await page.waitForSelector("#enter:enabled");
+  assert.deepEqual(problems, []);
+} finally {
+  await browser.close();
+  stop();
 }

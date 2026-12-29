@@ -1,655 +1,269 @@
-import { pen } from "./pen.js";
-import { words, type Label } from "./words.js";
-type Note = {
-  index: number;
-  title: string;
-  folder: string | null;
-  count: number;
-  word: boolean;
-};
-const el = (id: string) => document.getElementById(id)!;
-const form = document.querySelector("form")!,
-  main = document.querySelector("main")!,
-  nav = document.querySelector("nav")!,
-  title = el("note-title");
-const search = el("search") as HTMLInputElement,
-  folders = el("folders") as HTMLSelectElement;
-const pages = el("pages"),
-  view = el("scroll"),
-  root = document.documentElement;
-let vi = navigator.language.startsWith("vi");
+import { button, el, label, root, t, translate } from "./dom.js";
+import { connect, disconnect, isOn, post } from "./link.js";
+import * as list from "./list.js";
+import * as pages from "./pages.js";
+import * as saving from "./saving.js";
+import type { Label } from "./words.js";
+
+const IDLE = 1800000,
+  // How often to ask for news while the tab is visible.
+  OFTEN = 60000;
+const main = document.querySelector("main")!,
+  form = el("login") as HTMLFormElement,
+  create = el("new") as HTMLDialogElement,
+  lose = el("lose") as HTMLDialogElement;
+let session: { id: number; token: string } | undefined,
+  closing = false,
+  asking = false,
+  idle = 0,
+  last = 0;
+
 root.classList.toggle(
   "dark",
   matchMedia("(prefers-color-scheme: dark)").matches,
 );
-const t = (key: Label) => words[key][vi ? 1 : 0];
-function label(node: HTMLElement, key?: Label) {
-  if (key) node.dataset.t = key;
-  else delete node.dataset.t;
-  node.textContent = key ? t(key) : "";
-}
-let notes: Note[] = [],
-  worker: Worker | undefined,
-  selected: Note | undefined;
-let zoom = 1,
-  active: HTMLElement | undefined,
-  idle = 0,
-  last = 0,
-  closing = false;
-type Place = { index: number; page: number };
-type Job = Place & { create?: string };
-type Edit = Place & { command: string };
-const edits: Edit[] = [],
-  dirty = new Map<string, Job>(),
-  history = new Map<string, number>();
-const key = (p: Place) => p.index + "/" + p.page;
-let writing = false,
-  expired = false,
-  failed = false,
-  locked = false,
-  working = false,
-  saving: Job | undefined,
-  release: (() => void) | undefined;
-let focus: Place | undefined,
-  timer = 0,
-  due = 0;
-const button = (id: string) => el(id) as HTMLButtonElement;
-const pending = () => !!(dirty.size || edits.length || saving || input.busy());
-const enabled = () =>
-  writing &&
-  !failed &&
-  !locked &&
-  !closing &&
-  navigator.onLine &&
-  saving?.create === undefined;
-function controls() {
-  const allowed = enabled();
-  button("create").disabled = !allowed || pending();
-  el("tools").hidden = !selected || selected.word || !writing;
-  const flags = focus ? (history.get(key(focus)) ?? 0) : 0;
-  button("undo").disabled = !allowed || !(flags & 1) || working || !!saving;
-  button("redo").disabled = !allowed || !(flags & 2) || working || !!saving;
-  button("append").disabled =
-    !allowed || pending() || (selected?.count ?? 0) >= 2000;
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]"))
-    b.disabled = !allowed;
-  el("retry").hidden = !failed || expired;
-}
-function status(message?: Label) {
-  label(
-    el("message"),
-    expired
-      ? "expired"
-      : failed || !navigator.onLine
-        ? "offline"
-        : locked
-          ? "locked"
-          : !writing
-            ? "readonly"
-            : (message ?? (pending() ? "waiting" : undefined)),
-  );
-  controls();
-}
-function acquire() {
-  const owner = worker;
-  if (!navigator.locks) {
-    status();
-    return;
-  }
-  navigator.locks
-    .request("freeink-writer", { ifAvailable: true }, async (lock) => {
-      if (!owner || owner !== worker) return;
-      writing = !!lock;
-      status();
-      if (lock) await new Promise<void>((resolve) => (release = resolve));
-    })
-    .catch(() => {
-      if (worker === owner) status();
-    });
-}
-function stop() {
-  if (!worker || closing || form.hidden === false) return;
-  failed = true;
-  input.finish();
-  status();
-}
-function send() {
-  if (failed || closing || working || !worker) return;
-  if (!navigator.onLine) {
-    stop();
-    return;
-  }
-  clearTimeout(timer);
-  if (saving) {
-    working = true;
-    worker.postMessage({ save: saving });
-  } else if (edits.length) {
-    working = true;
-    worker.postMessage({ edit: edits[0] });
-  } else if (dirty.size) {
-    if (input.busy() || Date.now() < due) {
-      timer = setTimeout(send, Math.max(50, due - Date.now()));
-      return;
-    }
-    saving = dirty.values().next().value;
-    send();
-  }
-  controls();
-}
-function change(place: Place, command: string) {
-  focus = place;
-  edits.push({ ...place, command });
-  due = Date.now() + 1000;
-  status();
-  send();
-}
-const input = pen(pages, enabled, (card, command) =>
-  change(
-    {
-      index: selected!.index,
-      page: Number((card as HTMLElement).dataset.number) - 1,
-    },
-    command,
-  ),
-);
-function repaint(p: Place) {
-  if (selected?.index !== p.index) return;
-  const card = pages.children[p.page];
-  if (!card) return;
-  if (input.busy() || edits.some((e) => key(e) === key(p))) {
-    card.setAttribute("data-refresh", "");
-    return;
-  }
-  card.removeAttribute("data-refresh");
-  if (active === card) active.dataset.width = "";
-  card.removeAttribute("data-ready");
-  card.querySelector("canvas")?.remove();
-  request();
-}
-function saved(result: { note?: Note; merged: boolean; copy: boolean }) {
-  const job = saving!;
-  saving = undefined;
-  working = false;
-  dirty.delete(key(job));
-  if (result.copy && result.note) {
-    input.finish();
-    for (const edit of edits)
-      if (key(edit) === key(job)) {
-        edit.index = result.note.index;
-        edit.page = 0;
-      }
-  }
-  if (result.note) {
-    notes.unshift(result.note);
-    folders.value = "*";
-    search.value = "";
-    if (!locked && (!result.copy || selected?.index === job.index))
-      openNote(result.note);
-    else listing();
-  } else if (job.create !== undefined) {
-    const n = notes.find((n) => n.index === job.index)!;
-    n.count++;
-    if (!locked) {
-      openNote(n);
-      view.scrollTop = view.scrollHeight;
-      request();
-    }
-  }
-  if (result.merged || result.copy) {
-    history.delete(key(job));
-    repaint(job);
-    label(el("status"), result.copy ? "copy" : "merged");
-  }
-  if (locked && !pending()) {
-    logout();
-    return;
-  }
-  status(pending() ? "waiting" : "saved");
-  send();
-}
-function retry() {
-  if (!worker || expired || !failed || !navigator.onLine) return;
-  failed = false;
-  status();
-  send();
-  for (const card of pages.children)
-    if (!card.querySelector("canvas")) card.removeAttribute("data-ready");
-  request();
-}
-el("retry").onclick = retry;
-addEventListener("online", retry);
-addEventListener("offline", stop);
-addEventListener("beforeunload", (e) => {
-  if (pending()) {
-    e.preventDefault();
-    e.returnValue = true;
-  }
-});
-for (const action of ["undo", "redo"])
-  el(action).onclick = () => {
-    if (focus && enabled() && !input.busy()) change(focus, action);
-  };
-el("create").onclick = () => {
-  const name = prompt(t("name"))?.trim();
-  if (!name || !enabled() || pending()) return;
-  saving = { index: notes.length, page: 0, create: name };
-  status();
-  send();
-};
-el("append").onclick = () => {
-  if (!selected || !enabled() || pending()) return;
-  saving = { index: selected.index, page: selected.count, create: "" };
-  status();
-  send();
-};
 
-function translate() {
-  root.lang = vi ? "vi" : "en";
-  document
-    .querySelectorAll<HTMLElement>("[data-t]")
-    .forEach((n) => label(n, n.dataset.t as Label));
-  el("language").textContent = vi ? "English" : "Tiếng Việt";
-  label(el("theme"), root.classList.contains("dark") ? "light" : "dark");
-  el("language").lang = vi ? "en" : "vi";
-  nav.ariaLabel = t("notes");
-  if (!selected) title.textContent = t("notes");
-  for (const card of pages.querySelectorAll("article")) describe(card);
-  for (const key of [
-    "less",
-    "more",
-    "folders",
-    "search",
-    "scroll",
-    "tools",
-  ] as const)
-    el(key).ariaLabel = t(key);
-  search.placeholder = t("search");
-  const old = folders.value;
-  folders.replaceChildren(
-    new Option(t("folders"), "*"),
-    new Option(t("none"), "-"),
-  );
-  for (const folder of new Set(notes.map((n) => n.folder)))
-    if (folder) folders.add(new Option(folder, "/" + folder));
-  folders.value = old || "*";
-  listing();
+function speak(language: "en" | "vi") {
+  translate(language);
+  const other = language === "vi" ? "en" : "vi";
+  el("language").lang = other;
+  el("language").lastElementChild!.textContent =
+    other === "vi" ? "Tiếng Việt" : "English";
+  shade();
+  list.listing();
+  pages.describeAll();
 }
-function listing() {
-  nav.replaceChildren();
-  const query = search.value.trim().normalize().toLowerCase();
-  for (const n of notes) {
-    if (
-      folders.value !== "*" &&
-      folders.value !== (n.folder ? "/" + n.folder : "-")
-    )
-      continue;
-    if (
-      ![n.title, n.folder ?? ""].some((x) =>
-        x.normalize().toLowerCase().includes(query),
-      )
-    )
-      continue;
-    const button = document.createElement("button");
-    button.textContent = n.title || t("untitled");
-    if (n.folder) {
-      const small = document.createElement("small");
-      small.textContent = n.folder;
-      button.append(small);
-    }
-    if (selected === n) button.setAttribute("aria-current", "true");
-    button.onclick = () => openNote(n);
-    nav.append(button);
-  }
-  el("count").textContent = t("notes") + " · " + nav.childElementCount;
+function shade() {
+  const name = root.classList.contains("dark") ? "light" : "dark";
+  el("theme").title = el("theme").ariaLabel = t(name);
 }
-function describe(card: HTMLElement) {
-  card.ariaLabel = t("pageNumber") + " " + card.dataset.number;
-  const canvas = card.querySelector("canvas");
-  if (canvas) canvas.ariaLabel = t("graphics") + " " + canvas.textContent;
+// The notes, or the sign-in form.
+function show(on: boolean) {
+  main.hidden = el("logout").hidden = el("note-title").hidden = !on;
+  form.hidden = on;
 }
-function openNote(n: Note) {
-  input.finish();
-  if (saving?.create !== undefined || failed) return;
-  focus = undefined;
-  input.reset();
-  selected = n;
-  controls();
-  main.classList.add("open");
-  title.textContent = n.title || t("untitled");
-  listing();
-  pages.replaceChildren();
-  view.scrollTo(0, 0);
-  label(el("hint"), n.word ? "word" : undefined);
-  view.focus({ preventScroll: true });
-  if (n.word) return;
-  for (let i = 0; i < n.count; i++) {
-    const card = document.createElement("article");
-    card.dataset.number = String(i + 1);
-    describe(card);
-    card.append(document.createElement("span"));
-    pages.append(card);
-  }
-  resize();
-}
-function resize() {
-  if (!selected || !view.clientWidth) return;
-  if (failed || locked) return;
-  input.finish();
-  const ratio = view.scrollTop / Math.max(1, view.scrollHeight);
-  pages.style.width =
-    Math.round(Math.min(816, view.clientWidth - 32) * zoom) + "px";
-  document.querySelector("output")!.textContent = Math.round(zoom * 100) + "%";
-  for (const card of pages.children) {
-    card.querySelector("canvas")?.remove();
-    card.removeAttribute("data-ready");
-  }
-  view.scrollTop = ratio * view.scrollHeight;
-  request();
-}
-let frame = 0;
-function request() {
-  if (!frame) frame = requestAnimationFrame(load);
-}
-function load() {
-  frame = 0;
-  if (
-    failed ||
-    locked ||
-    input.busy() ||
-    !selected ||
-    !view.clientWidth ||
-    closing
-  )
-    return;
-  const bounds = view.getBoundingClientRect();
-  const cards = Array.from(pages.children) as HTMLElement[];
-  const visible = cards.filter((c) => {
-    const r = c.getBoundingClientRect();
-    return r.bottom > bounds.top && r.top < bounds.bottom;
-  });
-  if (!visible.length) return;
-  const wanted = new Set([
-    ...visible,
-    visible[0].previousElementSibling,
-    visible.at(-1)!.nextElementSibling,
-  ]);
-  for (const card of cards)
-    if (!wanted.has(card) && card.hasAttribute("data-ready")) {
-      card.removeAttribute("data-ready");
-      card.querySelector("canvas")?.remove();
-      label(card.firstElementChild as HTMLElement);
-    }
-  if (active) return;
-  for (const card of wanted)
-    if (card instanceof HTMLElement && !card.hasAttribute("data-ready")) {
-      active = card;
-      label(card.firstElementChild as HTMLElement, "wait");
-      card.dataset.width = String(card.clientWidth);
-      worker?.postMessage({
-        index: selected.index,
-        page: cards.indexOf(card),
-        width: card.clientWidth * devicePixelRatio,
-      });
-      break;
-    }
-}
-function display(data: {
-  bytes: Uint8Array<ArrayBuffer>;
-  width: number;
-  warning: boolean;
-  accessibleText: string;
-  template: string;
-  height: number;
-  error?: string;
-}) {
-  const card = active;
-  active = undefined;
-  if (card?.isConnected && Number(card.dataset.width) === card.clientWidth) {
-    card.dataset.ready = "";
-    label(
-      card.firstElementChild as HTMLElement,
-      data.error ? "page" : data.warning ? "warning" : undefined,
-    );
-    if (!data.error) {
-      const canvas = document.createElement("canvas");
-      canvas.dataset.template = data.template;
-      canvas.dataset.height = String(data.height);
-      canvas.width = data.width;
-      canvas.height = data.bytes.length / 4 / data.width;
-      card.style.aspectRatio = canvas.width + "/" + canvas.height;
-      canvas
-        .getContext("2d")!
-        .putImageData(
-          new ImageData(new Uint8ClampedArray(data.bytes.buffer), canvas.width),
-          0,
-          0,
-        );
-      canvas.setAttribute("role", "img");
-      canvas.textContent = data.accessibleText;
-      card.append(canvas);
-      describe(card);
-    }
-  }
-  request();
-}
-function clear() {
-  clearTimeout(idle);
-  notes = [];
-  selected = undefined;
-  active = undefined;
-  form.reset();
-  search.value = "";
-  folders.replaceChildren();
-  nav.replaceChildren();
-  pages.replaceChildren();
-  title.textContent = el("count").textContent = "";
-  main.hidden = el("logout").hidden = true;
-  main.classList.remove("open");
-  label(el("status"));
-}
+
 function reset(error?: Label) {
-  release?.();
-  release = undefined;
-  clearTimeout(timer);
-  input.reset();
-  history.clear();
-  edits.length = 0;
-  dirty.clear();
-  saving = focus = undefined;
-  expired = writing = working = failed = locked = false;
-  label(el("message"));
-  el("retry").hidden = true;
-  worker?.terminate();
-  worker = undefined;
-  closing = false;
-  clear();
-  form.hidden = false;
-  (el("enter") as HTMLButtonElement).disabled = false;
-  label(el("status"), error);
+  clearTimeout(idle);
+  disconnect();
+  session = undefined;
+  closing = asking = false;
+  create.close();
+  lose.close();
+  saving.clear();
+  pages.closeNotes();
+  list.clear();
+  form.reset();
+  show(false);
+  label(el("status"));
+  button("enter").disabled = false;
+  label(el("login-state"), error);
   el("user").focus();
 }
 function logout() {
-  if (!worker || closing) return;
-  input.finish();
-  if (pending()) {
-    locked = true;
-    main.hidden = true;
-    el("logout").hidden = true;
-    status();
+  if (!isOn() || closing) return;
+  pages.input.finish();
+  if (saving.pending()) {
+    main.hidden = el("logout").hidden = el("note-title").hidden = true;
+    create.close();
+    saving.leave();
     return;
   }
   closing = true;
-  clear();
-  label(el("status"), "wait");
-  worker.postMessage({ logout: true });
+  saving.clear();
+  pages.closeNotes();
+  list.clear();
+  show(false);
+  button("enter").disabled = true;
+  label(el("login-state"), "wait");
+  post({ logout: true });
+  clearTimeout(idle);
   idle = setTimeout(() => reset("failed"), 15000);
 }
 function activity() {
-  if (!worker || closing) return;
-  if (last && Date.now() - last >= 1800000) {
-    logout();
-    return;
-  }
+  if (!isOn() || closing) return;
+  if (last && Date.now() - last >= IDLE) return logout();
   last = Date.now();
   clearTimeout(idle);
-  idle = setTimeout(logout, 1800000);
+  idle = setTimeout(logout, IDLE);
 }
+
+// Asks for news, or sends again what could not be sent.
+function look() {
+  if (!session || closing || saving.expired || !navigator.onLine) return;
+  if (saving.pending()) {
+    if (saving.isCut()) saving.retry();
+  } else if (!asking && !document.hidden) {
+    asking = true;
+    post({ refresh: true });
+  }
+}
+function expire() {
+  if (!form.hidden) return; // it could not even read the list
+  if (!saving.pending()) {
+    reset("ended");
+    return;
+  }
+  saving.end();
+  asking = false;
+  session = undefined;
+  show(false);
+  button("enter").disabled = false;
+  label(el("login-state"));
+  el("user").focus();
+}
+const refusals: Record<string, Label> = {
+  wrong: "wrong",
+  busy: "tooMany",
+  offline: "unreachable",
+  list: "list",
+};
+
+function receive(data: any) {
+  if (closing) {
+    if ("ended" in data) reset(data.ended ? undefined : "failed");
+    return;
+  }
+  if (data.session) session = data.session;
+  if (data.expired) expire();
+  else if (data.signedOut) reset(refusals[data.signedOut] ?? "login");
+  else if (data.refused) {
+    button("enter").disabled = false;
+    label(el("login-state"), refusals[data.refused] ?? "login");
+    el("password").focus();
+  } else if (data.renewed) {
+    form.reset();
+    show(true);
+    if (saving.leaving) main.hidden = el("logout").hidden = true;
+    saving.retry();
+  } else if (data.news) {
+    asking = false;
+    const first = !form.hidden;
+    saving.news(data.news);
+    if (first) begin(data.news.notes);
+    else saving.reconnected();
+  } else if (data.stale) {
+    asking = false;
+    if (data.stale === "offline") saving.stop("offline");
+    else if (data.stale !== "busy" && !saving.expired)
+      label(el("status"), "stale");
+  } else if (data.failed === "gone") {
+    saving.noteIsGone();
+    look();
+  } else if (data.failed) {
+    if (!saving.expired) saving.stop(data.failed);
+  } else if (data.saved) saving.saved(data.saved);
+  else if (data.edited) saving.applied(data.edited);
+  else if (data.bytes || data.error) {
+    pages.display(data);
+    if (data.error) look(); // perhaps there is a newer version of the page
+  }
+  if (saving.leaving && !saving.pending()) logout();
+}
+function begin(notes: list.Note[]) {
+  show(true);
+  label(el("login-state"));
+  label(el("hint"), "pick");
+  if (notes.some((n) => n.unreadable)) label(el("status"), "someUnreadable");
+  pages.describeAll();
+  const mine = session;
+  saving.acquire(() => !!mine && mine === session);
+  el("search").focus();
+}
+
 form.onsubmit = (e) => {
   e.preventDefault();
   const password = el("password") as HTMLInputElement;
   const user = (el("user") as HTMLInputElement).value.trim();
-  if (worker) {
-    if (expired && !button("enter").disabled) {
-      button("enter").disabled = true;
-      worker.postMessage({ renew: true, user, password: password.value });
-      password.value = "";
-    }
-    return;
-  }
-  worker = new Worker(new URL("./worker.js", import.meta.url), {
-    type: "module",
-  });
-  worker.onmessage = ({ data }) => {
-    if (closing) {
-      if ("ended" in data) reset(data.ended ? undefined : "failed");
-      return;
-    }
-    if (data.expired && form.hidden) {
-      failed = true;
-      input.finish();
-      if (!pending()) {
-        reset("login");
-        return;
-      }
-      expired = true;
-      main.hidden = el("logout").hidden = true;
-      form.hidden = button("enter").disabled = false;
-      label(el("status"));
-      status();
-      el("user").focus();
-      return;
-    }
-    if ("renewed" in data) {
-      button("enter").disabled = false;
-      if (!data.renewed) {
-        label(el("message"), "wrong");
-        el("password").focus();
-        return;
-      }
-      expired = false;
-      form.reset();
-      form.hidden = true;
-      main.hidden = el("logout").hidden = locked;
-      retry();
-      return;
-    }
-    if (data.error === "login" || data.error === "list") {
-      reset(data.error);
-      return;
-    }
-    if (data.disconnected) {
-      stop();
-      return;
-    }
-    if (data.failed || data.editFailed) {
-      working = false;
-      stop();
-      return;
-    }
-    if (data.saved) {
-      saved(data.saved);
-      return;
-    }
-    if (data.edited) {
-      working = false;
-      edits.shift();
-      if (selected)
-        for (const card of pages.querySelectorAll("[data-refresh]")) {
-          repaint({
-            index: selected.index,
-            page: Number((card as HTMLElement).dataset.number) - 1,
-          });
-        }
-      history.set(key(data), data.history);
-      dirty.set(key(data), { index: data.index, page: data.page });
-      if (
-        data.refresh ||
-        (!input.busy() &&
-          selected?.index === data.index &&
-          !pages.children[data.page]?.querySelector("canvas"))
-      )
-        repaint(data);
-      status();
-      send();
-      return;
-    }
-    if (data.notes) {
-      acquire();
-      notes = data.notes
-        .filter(Boolean)
-        .sort((a: Note, b: Note) => a.title.localeCompare(b.title));
-      form.hidden = true;
-      main.hidden = el("logout").hidden = false;
-      label(
-        el("status"),
-        notes.length === data.notes.length ? undefined : "warning",
-      );
-      label(el("hint"), "pick");
-      translate();
-      search.focus();
-    } else display(data);
-  };
-  worker.onerror = () => (pending() ? stop() : reset("failed"));
-  (el("enter") as HTMLButtonElement).disabled = true;
-  worker.postMessage({
-    user,
-    password: password.value,
-  });
-  form.reset();
+  const renew = saving.expired;
+  if (button("enter").disabled || (isOn() && !renew)) return;
+  if (!renew)
+    connect(receive, () =>
+      saving.pending() ? saving.stop("refused") : reset("login"),
+    );
+  button("enter").disabled = true;
+  label(el("login-state"), "wait");
+  post({ renew, user, password: password.value });
   password.value = "";
+  if (!renew) form.reset();
   last = 0;
   activity();
-  label(el("status"), "wait");
 };
 el("logout").onclick = logout;
-el("language").onclick = () => {
-  vi = !vi;
-  translate();
-};
+el("language").onclick = () => speak(root.lang === "vi" ? "en" : "vi");
 el("theme").onclick = () => {
   root.classList.toggle("dark");
-  translate();
+  shade();
+};
+
+document.querySelector("nav")!.onclick = (e) => {
+  const row = (e.target as Element).closest<HTMLElement>("[data-index]");
+  const note = row && list.byIndex(Number(row.dataset.index));
+  if (!note) return;
+  label(el("status"));
+  look(); // the worker does this before it draws a page
+  pages.openNote(note);
+  saving.forgetFocus();
 };
 el("back").onclick = () => {
-  input.finish();
+  pages.input.finish();
   main.classList.remove("open");
-  (nav.querySelector<HTMLButtonElement>("[aria-current]") ?? search).focus();
+  const row = document.querySelector<HTMLElement>("nav [aria-current]");
+  (row ?? el("search")).focus();
 };
-el("less").onclick = () => {
-  zoom = Math.max(0.5, zoom - 0.25);
-  resize();
+
+const title = el("name") as HTMLInputElement;
+el("create").onclick = () => {
+  title.value = "";
+  create.showModal();
 };
-el("more").onclick = () => {
-  zoom = Math.min(4, zoom + 0.25);
-  resize();
+el("cancel").onclick = () => create.close();
+create.querySelector("form")!.onsubmit = (e) => {
+  e.preventDefault();
+  const name = title.value.trim();
+  if (!name) return;
+  create.close();
+  saving.create(name);
 };
-search.oninput = folders.onchange = listing;
-view.onscroll = request;
-addEventListener("resize", resize);
-let previousWidth = 0;
-new ResizeObserver(() => {
-  if (previousWidth !== view.clientWidth) {
-    previousWidth = view.clientWidth;
-    resize();
-  } else request();
-}).observe(view);
+el("keep").onclick = () => lose.close();
+el("lose-now").onclick = () => lose.close("lose");
+el("give-up").onclick = async () => {
+  if (!(await saving.giveUp())) return;
+  const { expired } = saving;
+  saving.clear();
+  if (expired) reset();
+  else logout();
+};
+el("retry").onclick = saving.retry;
+el("dismiss").onclick = () => label(el("status"));
+
+addEventListener("online", look);
+addEventListener("offline", () => {
+  if (session && !closing && !saving.expired) saving.stop("offline");
+});
+addEventListener("focus", look);
+setInterval(look, OFTEN);
+document.addEventListener("visibilitychange", () => {
+  if (last && Date.now() - last >= IDLE) logout();
+  else look();
+});
 for (const event of ["keydown", "pointerdown", "wheel", "touchmove", "scroll"])
   addEventListener(event, activity, true);
-document.addEventListener("visibilitychange", () => {
-  if (last && Date.now() - last >= 1800000) logout();
+addEventListener("beforeunload", (e) => {
+  if (!saving.pending()) return;
+  e.preventDefault();
+  e.returnValue = true;
 });
-addEventListener("pagehide", () => {
-  if (pending()) logout();
-  else reset();
+addEventListener("pagehide", (e) => {
+  if (!isOn()) return;
+  // The browser keeps the tab, so what is not saved can still be saved when somebody comes back.
+  if (e.persisted && saving.pending()) return logout();
+  if (session)
+    fetch("/v1/sessions/" + session.id, {
+      method: "DELETE",
+      keepalive: true,
+      headers: { Authorization: "Bearer " + session.token },
+    }).catch(() => {});
+  reset();
 });
-translate();
+speak(navigator.language.startsWith("vi") ? "vi" : "en");

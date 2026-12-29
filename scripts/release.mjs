@@ -12,7 +12,12 @@ const root = process.argv[2];
 if (!root) throw Error("Supply a private staging directory");
 const files = [
   "app.js",
+  "dom.js",
+  "link.js",
+  "list.js",
+  "pages.js",
   "pen.js",
+  "saving.js",
   "words.js",
   "worker.js",
   "render.js",

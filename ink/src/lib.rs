@@ -176,7 +176,8 @@ pub struct Paper {
     template: PageTemplate,
     stroke: LiveStrokeBuffer,
     height: f64,
-    tool: InkTool,
+    style: StrokeStyle,
+    color: String,
 }
 
 impl Paper {
@@ -195,6 +196,8 @@ impl Paper {
         width: u32,
         pixels: &[u8],
         highlight: bool,
+        color: String,
+        ink_width: f64,
     ) -> Result<Paper, JsError> {
         let template = serde_json::from_str(template).map_err(|_| invalid())?;
         let scale = width as f32 / 816.;
@@ -210,7 +213,12 @@ impl Paper {
             surface,
             template,
             height,
-            tool,
+            style: StrokeStyle {
+                tool,
+                width: ink_width,
+                ..Default::default()
+            },
+            color,
             stroke: LiveStrokeBuffer::start(tool, true, false),
         })
     }
@@ -243,25 +251,19 @@ impl Paper {
     }
 
     pub fn draw(&mut self, finish: bool) -> Option<String> {
-        let high = self.tool == InkTool::Highlighter;
-        let color = if high { "#ffdc38" } else { "#1556ba" };
+        let (style, color) = (self.style, &self.color);
         let mut result = None;
-        let style = StrokeStyle {
-            tool: self.tool,
-            width: if high { 20. } else { 4. },
-            ..Default::default()
-        };
         let dirty = if finish {
             let points = std::mem::replace(
                 &mut self.stroke,
-                LiveStrokeBuffer::start(self.tool, true, false),
+                LiveStrokeBuffer::start(style.tool, true, false),
             )
             .finalize();
             let item = Item::Stroke {
                 id: None,
                 ink_version: 2,
                 tool: style.tool,
-                color: color.into(),
+                color: color.clone(),
                 width: style.width,
                 smoothing: Some(style.smoothing),
                 points,
