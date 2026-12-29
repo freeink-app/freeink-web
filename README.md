@@ -1,6 +1,6 @@
 # FreeInk Web
 
-An online reading and handwriting companion for FreeInk Cloud. The local harness creates a temporary loopback server with synthetic encrypted notes. Use only the disposable account below. Nothing is deployed.
+An online reading and handwriting companion for FreeInk Cloud. The local harness creates a temporary loopback server with synthetic encrypted notes. Use only the disposable account below. A private trial is being [prepared](docs/ADMIN.md). Nothing is deployed from here.
 
 ## Run on macOS or Linux
 
@@ -20,6 +20,7 @@ npm ci --ignore-scripts
 | `npm start` | Build and print a temporary loopback URL. Stop with Ctrl+C |
 | `npm run test:load` | Run ten disposable Chrome sessions for 30 minutes and verify all marks after login. `node tests/load.mjs 1` takes one minute with nine |
 | `npm run test:proxy` | Rehearse a local Apache upgrade and rollback with keyboard and throttled CPU checks |
+| `sh scripts/archive.sh` | Pack a clean commit for a server into one archive and print its SHA-256 |
 | `npm run lint` | Check Rust formatting, Clippy and web formatting |
 
 Wait for the printed address while the server seeds 200 notes. Open it on the same machine and sign in as `demo` with `made-up-password`. Filter by School and search for **Bài tập**. Scroll through its 200 pages, change zoom and try the PDF, Word and Unknown entries. Switch language and theme. Closing the tab also ends its session. Restart to discard the test database.

@@ -1,6 +1,6 @@
-# Administrator rehearsal
+# Administrator guide
 
-Private evaluation only. Use the disposable loopback service. Do not expose the test harness or use real credentials. [Review open gates](AUDIT.md) before planning a release.
+The owner approved a private trial on 2026-12-29, under `/app/` on the address of their own FreeInk Cloud, for the owner and a few invited people. It is no public launch, and no website links to it. Whoever runs the server puts the [archive](#make-the-archive) there. This repository deploys nothing. Never expose the test harness. Use only made-up accounts with it. [Open gates](AUDIT.md#before-release) stay open for a public release.
 
 ## Reproduce the test
 
@@ -19,16 +19,18 @@ npm install --prefix .work/access --ignore-scripts --no-audit --no-fund axe-core
 AXE=.work/access/node_modules/axe-core/axe.min.js npm run test:proxy
 ```
 
-## Stage static files locally
+## Make the archive
 
-Run these commands in a clean, reviewed checkout. Use an empty, private directory outside every document root. Only its public subdirectory belongs behind the alias.
+Run this in a clean checkout of the commit to publish, after the [setup](../README.md). It refuses local changes.
 
 ```sh
-npm run build
-root="$PWD/.work/rehearsal"
-id=$(node scripts/release.mjs "$root")
-test -f "$root/$id.html" && test -d "$root/public/$id"
+sh scripts/archive.sh
+ARCHIVE=.work/freeink-web-<id>.tar.gz npm run test:proxy
 ```
+
+The first command builds, packs `.work/freeink-web-<id>.tar.gz` and prints its SHA-256. The second runs the rehearsal with the files of the archive, and fails if they differ from its own build. The archive holds `index.html` and one folder, named after the hash of its files, with the notice of the font in it (`NotoSans-LICENSE`). The same commit gives the same files in every folder of a computer, and the modules hold no paths of the builder. Another operating system may give other bytes: compare builds from the same kind of computer.
+
+To install it, check the SHA-256 against the one that the owner has, and unpack into an empty folder outside every document root. Move the folder with the hash into the public directory first and `index.html` last, as [below](#switch-or-roll-back).
 
 The builder uses an explicit asset list and a SHA-256 directory name. It rejects changed bytes at an existing asset path. Check the identifier against an independently reviewed build. A digest delivered by the same server cannot authenticate the publisher. Keep the font notice with the assets. Never serve the enclosing directory, source tree, API keys, temporary server or data files.
 
@@ -44,16 +46,17 @@ ProxyPassReverse "/v1/" "${CloudOrigin}v1/"
 
 Keep existing Cloud routes for administration, health and, since Cloud 0.7.0, share links (`/s` and below). What stands behind the `#` of a share link is the key of the copy: never put it into a request, a log or a redirect. Exclude /app/ before any catch-all proxy rule. Preserve authorization headers and API no-store responses. Disable request, query, header and body logging for private traffic. Do not cache authenticated responses, rewrite scripts, inject analytics or enable CORS. Consult Apache's [routing rules](https://httpd.apache.org/docs/2.4/mod/mod_proxy.html) and [header handling](https://httpd.apache.org/docs/2.4/mod/mod_headers.html).
 
-Before any separately approved use outside loopback, require trusted HTTPS, verify the certificate and proxy trust boundary, and repeat the tests on the intended infrastructure. The rehearsal uses HTTP on loopback and does not test TLS. A server or intermediary controlling code delivery can read credentials and notes.
+Before the first real account signs in, require trusted HTTPS, verify the certificate and proxy trust boundary, and repeat the tests on the intended infrastructure. The rehearsal uses HTTP on loopback and does not test TLS. A server or intermediary controlling code delivery can read credentials and notes.
 
-## Switch or roll back in the rehearsal
+## Switch or roll back
 
-Keep the previous release ID. Validate configuration and ensure the complete new directory exists before changing the entry. Stage the pointer outside the public directory on the same filesystem, then atomically replace it.
+Keep the `index.html` of the release before. Check the configuration and that the complete new folder is there before changing the entry. Put the new entry on the same filesystem but outside the public directory, then replace the old one in one step. Here `$unpacked` is the unpacked archive.
 
 ```sh
-cp "$root/$id.html" "$root/next" && mv "$root/next" "$root/public/index.html"
+cp -R "$unpacked/$id" "$public/$id"
+cp "$unpacked/index.html" "$public.next" && mv "$public.next" "$public/index.html"
 ```
 
-To roll back, set `id` to the previous reviewed ID and repeat the switch. Keep both asset directories while tabs are still open. Never force a refresh. Wait for **Saved** before users sign out and reopen. A rollback changes new page loads only. It cannot undo server writes or recover drafts from a closed browser.
+To roll back, repeat the last line with the entry of the release before. Keep both folders while tabs are still open. Never force a refresh. Wait for **Saved** before users sign out and reopen. A rollback changes new page loads only. It cannot undo server writes or recover drafts from a closed browser.
 
 Smoke-check the selected entry, no-store policy, Wasm MIME, worker URLs under the same release ID and successful sign-out. If writing pauses, leave the tab open, restore connectivity, retry and sign back into the original account when prompted. If a session cannot be revoked, end it from a trusted client. If delivery is suspect, stop new access and investigate the host before trusting another build.
