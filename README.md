@@ -36,7 +36,7 @@ Use `EDGE=1 npm test` with installed Microsoft Edge instead of Chrome. See the [
 
 ## Dependencies
 
-- The Cargo workspace pins FreeInk desktop 1.31.0 for models, input, ink and rendering, and the Cloud revision for protocol 1 and the local test server. No patched sources. Cargo.lock pins transitive versions.
+- The Cargo workspace pins FreeInk desktop 1.33.0 for models, input, ink and rendering, and the Cloud revision for protocol 1 and the local test server. No patched sources. Cargo.lock pins transitive versions.
 - wasm-bindgen 0.2.131 generates typed glue. getrandom 0.4.4 selects browser randomness for the sync dependency. serde_json 1.0.157 and uuid 1.30.0 are the protocol's own data types.
 - The rendering worker uses hayro 0.10.0 directly for PDF pages, image and base64 for image validation, and Noto Sans Regular from cosmic-text 0.12.1 for Vietnamese. See the [font license](ink/NotoSans-LICENSE).
 - Only the local harness links the AGPL server. Axum 0.8.9 and Tokio 1.55.0 already serve Cloud. tempfile 3.27.0 isolates its database and objects.
