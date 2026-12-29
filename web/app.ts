@@ -1,5 +1,5 @@
 import { button, el, label, root, t, translate } from "./dom.js";
-import { connect, disconnect, isOn, post } from "./link.js";
+import { connect, disconnect, isOn, post, prepare } from "./link.js";
 import * as list from "./list.js";
 import * as manage from "./manage.js";
 import * as pages from "./pages.js";
@@ -63,12 +63,20 @@ function reset(error?: Label) {
   saving.clear();
   pages.closeNotes();
   list.clear();
-  form.reset();
+  // Whoever could not sign in does not have to type everything again.
+  if (error) idle = setTimeout(() => form.reset(), IDLE);
+  else form.reset();
   show(false);
   label(el("status"));
   button("enter").disabled = false;
   label(el("login-state"), error);
-  el("user").focus();
+  askAgain();
+}
+function askAgain() {
+  const user = el("user") as HTMLInputElement,
+    password = el("password") as HTMLInputElement;
+  if (user.value) password.select();
+  (user.value ? password : user).focus();
 }
 function logout() {
   if (!isOn() || closing) return;
@@ -189,7 +197,7 @@ function receive(data: any) {
   else if (data.refused) {
     button("enter").disabled = false;
     label(el("login-state"), refusals[data.refused] ?? "login");
-    el("password").focus();
+    askAgain();
   } else if (data.renewed) {
     form.reset();
     show(true);
@@ -221,6 +229,7 @@ function receive(data: any) {
   if (saving.leaving && !saving.pending()) logout();
 }
 function begin(notes: list.Note[]) {
+  form.reset();
   show(true);
   label(el("login-state"));
   if (link) {
@@ -275,8 +284,6 @@ form.onsubmit = (e) => {
   button("enter").disabled = true;
   label(el("login-state"), "wait");
   post({ renew, user, password: password.value });
-  password.value = "";
-  if (!renew) form.reset();
   last = 0;
   activity();
 };
@@ -333,6 +340,7 @@ addEventListener("beforeunload", (e) => {
   e.returnValue = true;
 });
 addEventListener("pagehide", (e) => {
+  form.reset();
   if (!isOn() || link) return;
   // The browser keeps the tab, so what is not saved can still be saved when somebody comes back.
   if (e.persisted && saving.pending()) return logout();
@@ -345,5 +353,9 @@ addEventListener("pagehide", (e) => {
   reset();
 });
 addEventListener("hashchange", visit);
+addEventListener(
+  "focusin",
+  (e) => form.contains(e.target as Node) && !isOn() && prepare(),
+);
 speak(navigator.language.startsWith("vi") ? "vi" : "en");
 visit();

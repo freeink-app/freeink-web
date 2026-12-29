@@ -112,7 +112,10 @@ ProxyPassReverse "/v1/" "${backend}v1/"
     const r = await fetch(base + path);
     assert.equal(r.status, 200);
     assert.match(r.headers.get("content-security-policy"), /worker-src 'self'/);
-    assert.equal(r.headers.get("cache-control"), "no-store");
+    assert.equal(
+      r.headers.get("cache-control"),
+      path === "/app/" ? "no-store" : "public, max-age=31536000, immutable",
+    );
     assert.equal(r.headers.get("referrer-policy"), "no-referrer");
     assert.equal(r.headers.get("x-content-type-options"), "nosniff");
     return r;
@@ -132,7 +135,11 @@ ProxyPassReverse "/v1/" "${backend}v1/"
     (await fetch(base + "/v1/server")).headers.get("cache-control"),
     "no-store",
   );
-  assert.equal((await fetch(base + "/app/" + first + "/")).ok, false);
+  for (const path of ["/", "/nothing.js"]) {
+    const r = await fetch(base + "/app/" + first + path);
+    assert.equal(r.ok, false);
+    assert.equal(r.headers.get("cache-control"), "no-store");
+  }
   browser = await chromium.launch({ channel: "chrome" });
   const p = await browser.newPage({
     viewport: { width: 744, height: 1000 },

@@ -208,13 +208,16 @@ impl Upload {
     }
 }
 impl Reader {
+    pub(super) fn current(&self, (index, page): Page) -> Option<&Revision> {
+        let key = (self.notes.get(index)?.id, page);
+        let here = self.revisions.get(&key).filter(|r| !r.body.is_empty());
+        here.or(self.gone.get(&key))
+    }
     /// The last content of a page, and the revision that it has. A page that was deleted while
     /// somebody writes on it still has one, so that the ink can go into another note.
-    pub(super) fn original(&mut self, (index, page): Page) -> Result<(Part, Uuid, u64), Error> {
-        let key = (self.notes.get(index).ok_or_else(invalid)?.id, page);
-        let here = self.revisions.get(&key).filter(|r| !r.body.is_empty());
-        let r = here.or(self.gone.get(&key)).ok_or_else(invalid)?;
-        Ok((read(&mut self.api, &self.key, r)?, r.rev, r.seq))
+    pub(super) fn original(&mut self, page: Page) -> Result<(Part, Uuid, u64), Error> {
+        let r = self.current(page).ok_or_else(invalid)?.clone();
+        Ok((read(&mut self.api, &self.key, &r)?, r.rev, r.seq))
     }
     pub(super) fn upload(&mut self, note: Uuid, part: Uuid, doc: &Part) -> Result<PushPart, Error> {
         let rev = Uuid::new_v4();

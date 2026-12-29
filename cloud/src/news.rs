@@ -6,6 +6,7 @@ use freeink_sync::wire::{Changes, Digest};
 use std::collections::BTreeSet;
 
 type Revisions = BTreeMap<(Uuid, Uuid), Revision>;
+pub(super) type List = (Revisions, Changes);
 
 /// What the interface does not know yet.
 #[derive(Default)]
@@ -58,7 +59,7 @@ impl Note {
 }
 
 impl Reader {
-    fn changes(&mut self, mut after: u64) -> Result<(Revisions, Changes), Error> {
+    fn changes(&mut self, mut after: u64) -> Result<List, Error> {
         let mut newest = Revisions::new();
         loop {
             let mut changes = self.api.changes(after)?;
@@ -109,7 +110,11 @@ impl Reader {
             return self.pull_link(link);
         }
         let first = self.seq == 0;
-        let some = match self.changes(self.seq) {
+        let list = match self.ahead.take() {
+            Some(list) => Ok(list),
+            None => self.changes(self.seq),
+        };
+        let some = match list {
             Err(Error::Refused(Problem::Ahead, ..)) => None,
             changes => Some(changes?).filter(|(new, end)| {
                 (first || end.era == self.era) && is_whole(&self.revisions, new, end)
@@ -198,6 +203,14 @@ impl Reader {
 
 #[wasm_bindgen]
 impl Reader {
+    /// Asks for the list of changes, and tells which objects the next `refresh` will read.
+    pub fn ahead(&mut self) -> Result<Vec<String>, JsError> {
+        let list = self.changes(self.seq).map_err(code)?;
+        let manifests = list.0.values().filter(|r| r.part == MANIFEST);
+        let paths = self.paths(manifests.flat_map(|r| &r.body));
+        self.ahead = Some(list);
+        Ok(paths)
+    }
     /// What is new, as JSON. The first time, that is the whole list.
     pub fn refresh(&mut self) -> Result<String, JsError> {
         let mut done = self.pull();

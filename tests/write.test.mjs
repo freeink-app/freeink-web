@@ -198,6 +198,8 @@ try {
   await page.fill("#password", "wrong");
   await page.click("#enter");
   await page.waitForSelector("#login-state[data-t=wrong]");
+  assert.equal(await page.inputValue("#user"), "someone-else");
+  assert.equal(await page.inputValue("#password"), "wrong");
   await page.fill("#user", "demo");
   await page.fill("#password", "made-up-password");
   await page.click("#enter");
