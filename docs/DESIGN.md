@@ -207,9 +207,9 @@ Approved 2026-12-29: rename, delete, restore and move notes, choose paper, move 
 
 ### Share links
 
-Approved 2026-12-29: open a share link and look at the note, without an account. Paste it on the sign-in page, or open `/app/#<link>.<key>`, which is the address of `/s` with another path.
+Approved 2026-12-29: open a share link and look at the note, without an account. The proxy sends `/s` to `/app/`, so a click on `/s#<link>.<key>` shows the note. “Open in the app” gives that address back, for FreeInk on the computer.
 
-- **The key stays in the browser.** It is behind the `#`, only the worker uses it, and no request carries it or a token. The page asks for nothing but `/v1/shared`. Closing the note takes the key out of the address. Links of other servers are refused, because the page can only reach its own.
+- **The key stays in the browser.** It is behind the `#`, only the worker uses it, and no request carries it or a token. The page asks for nothing but `/v1/shared`. Closing the note takes the key out of the address.
 - **The same reader.** A link becomes a list with one note, so pages, PDFs, zoom and the separate decoder are the ones for one's own notes. Only the pages in sight are fetched. `share::open` of freeink-sync would bring up to 1 GB before the first page shows.
 - **From a stranger.** Besides the limits for one's own notes: 16 MB for an unpacked page, checked before it is parsed, no page twice, and at most 200 letters of the title.
 - **Another copy.** If an object is gone, the page asks for the link once more. It shows the new copy, or says that the link has ended.

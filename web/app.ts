@@ -11,7 +11,8 @@ const IDLE = 1800000,
   OFTEN = 60000;
 const main = document.querySelector("main")!,
   form = el("login") as HTMLFormElement,
-  visitor = el("visit") as HTMLFormElement,
+  visitor = el("visit"),
+  toApp = el("to-app") as HTMLDialogElement,
   address = el("link") as HTMLInputElement,
   lose = el("lose") as HTMLDialogElement;
 let session: { id: number; token: string } | undefined,
@@ -44,7 +45,8 @@ function shade() {
 // The notes, or the sign-in form.
 function show(on: boolean) {
   main.hidden = el("logout").hidden = el("note-title").hidden = !on;
-  form.hidden = visitor.hidden = on;
+  form.hidden = on;
+  visitor.hidden = true;
 }
 
 function reset(error?: Label) {
@@ -57,15 +59,15 @@ function reset(error?: Label) {
   label(el("logout").lastElementChild as HTMLElement, "exit");
   manage.close();
   lose.close();
+  toApp.close();
   saving.clear();
   pages.closeNotes();
   list.clear();
   form.reset();
   show(false);
   label(el("status"));
-  button("enter").disabled = button("open-link").disabled = false;
+  button("enter").disabled = false;
   label(el("login-state"), error);
-  label(el("link-state"));
   el("user").focus();
 }
 function logout() {
@@ -140,9 +142,14 @@ const linkRefusals: Record<string, Label> = {
 };
 
 const forgetLink = () => history.replaceState(null, "", location.pathname);
-function refuseLink(why: Label) {
-  label(el("link-state"), why);
-  address.focus();
+// In place of the sign-in form, which would only confuse somebody who has no account.
+function tell(state: Label) {
+  form.hidden = true;
+  visitor.hidden = false;
+  label(el("link-state"), state);
+  el("visit-again").hidden = !["unreachable", "tooMany"].includes(state);
+  visitor.querySelector<HTMLElement>("[data-to-app]")!.hidden =
+    state !== "linkBad";
 }
 // Opens the link in the address of this page: /app/#<link>.<key>, as behind /s of the server.
 function visit() {
@@ -153,13 +160,12 @@ function visit() {
     return label(el("status"), "linkLater");
   }
   reset();
-  if (!/^#[0-9a-f]{32}\.[\w-]{43}$/.test(hash))
-    return refuseLink("linkIncomplete");
+  if (!/^#[0-9a-f]{32}\.[\w-]{43}$/.test(hash)) return tell("linkIncomplete");
   link = hash;
   last = 0;
   const failed = (why: Label) => {
     reset();
-    refuseLink(why);
+    tell(why);
   };
   connect(
     (data) => {
@@ -168,8 +174,7 @@ function visit() {
     },
     () => failed("linkBad"),
   );
-  button("enter").disabled = button("open-link").disabled = true;
-  label(el("link-state"), "wait");
+  tell("wait");
   post({ link: location.origin + "/s" + hash });
 }
 
@@ -192,7 +197,7 @@ function receive(data: any) {
     saving.retry();
   } else if (data.news) {
     asking = false;
-    const first = !form.hidden;
+    const first = !form.hidden || !visitor.hidden;
     saving.news(data.news);
     if (first) begin(data.news.notes);
     else saving.reconnected();
@@ -220,7 +225,7 @@ function begin(notes: list.Note[]) {
   label(el("login-state"));
   if (link) {
     main.classList.add("visiting");
-    label(el("logout").lastElementChild as HTMLElement, "close");
+    label(el("logout").lastElementChild as HTMLElement, "enter");
     saving.visit();
     pages.openNote(list.notes[0]);
     return;
@@ -233,16 +238,30 @@ function begin(notes: list.Note[]) {
   el("search").focus();
 }
 
-visitor.onsubmit = (e) => {
-  e.preventDefault();
-  const [server, secret] = address.value.trim().split("/s#");
-  if (!secret) return refuseLink("linkIncomplete");
-  if (server !== location.origin) return refuseLink("linkElsewhere");
-  visitor.reset();
-  // Without an entry in the history. `visit` does nothing if the link is open.
-  history.replaceState(null, "", "#" + secret);
-  visit();
+el("visit-again").onclick = visit;
+el("visit-enter").onclick = () => {
+  forgetLink();
+  reset();
 };
+// The app knows the address that it made itself.
+for (const b of document.querySelectorAll<HTMLElement>("[data-to-app]"))
+  b.onclick = () => {
+    address.value = location.origin + "/s" + location.hash;
+    label(el("copied"));
+    toApp.showModal();
+  };
+el("copy").onclick = async () => {
+  address.select();
+  const done = navigator.clipboard?.writeText(address.value);
+  label(
+    el("copied"),
+    await (done ?? Promise.reject()).then(
+      () => "copied" as const,
+      () => "notCopied" as const,
+    ),
+  );
+};
+el("to-app-close").onclick = () => toApp.close();
 form.onsubmit = (e) => {
   e.preventDefault();
   const password = el("password") as HTMLInputElement;
@@ -258,7 +277,6 @@ form.onsubmit = (e) => {
   post({ renew, user, password: password.value });
   password.value = "";
   if (!renew) form.reset();
-  if (location.hash) forgetLink();
   last = 0;
   activity();
 };

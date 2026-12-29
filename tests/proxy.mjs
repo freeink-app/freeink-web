@@ -160,7 +160,12 @@ ProxyPassReverse "/v1/" "${backend}v1/"
     console.log("Accessibility", JSON.stringify(issues));
     errors += issues.length;
   }
-  await p.goto(url);
+  const secret = "#" + "0".repeat(32) + "." + "A".repeat(43);
+  await p.goto(base + "/s" + secret);
+  await p.waitForSelector("#link-state[data-t=linkEnded]");
+  assert.equal(p.url(), url + secret);
+  await audit();
+  await p.click("#visit-enter");
   await p.waitForSelector("#login .trial >> text=Trial version");
   await audit();
   await p.fill("#user", "demo");

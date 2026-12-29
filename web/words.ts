@@ -58,23 +58,31 @@ export const words = {
   ],
 
   // Links
-  link: ["Did you get a shared link?", "Bạn có liên kết chia sẻ?"],
-  openLink: ["Open", "Mở"],
+  visitTitle: ["Shared note", "Ghi chú được chia sẻ"],
+  toApp: ["Open in the app", "Mở trong app"],
+  toAppText: [
+    "Copy this link. In FreeInk on your computer choose “Open a shared link” and paste it. You get a copy of your own.",
+    "Chép liên kết này. Trong FreeInk trên máy tính, chọn “Mở liên kết chia sẻ” rồi dán vào. Bạn sẽ có một bản sao của riêng mình.",
+  ],
+  link: ["The link", "Liên kết"],
+  copyLink: ["Copy the link", "Chép liên kết"],
+  copied: ["Copied.", "Đã chép."],
+  notCopied: [
+    "The browser does not allow it. Copy the marked link yourself.",
+    "Trình duyệt không cho chép. Hãy tự chép liên kết đang được chọn.",
+  ],
+  getApp: ["Get FreeInk for free", "Tải FreeInk miễn phí"],
   linkIncomplete: [
     "This link is not complete. Copy the whole link again, up to the last letter.",
     "Liên kết này bị thiếu một phần. Hãy chép lại toàn bộ, đến tận chữ cuối cùng.",
-  ],
-  linkElsewhere: [
-    "This link belongs to another server. Open it in FreeInk on your computer.",
-    "Liên kết này thuộc máy chủ khác. Hãy mở trong FreeInk trên máy tính.",
   ],
   linkEnded: [
     "There is nothing behind this link any more. Ask for a new one.",
     "Liên kết này không còn dùng được. Hãy xin một liên kết mới.",
   ],
   linkBad: [
-    "This shared note cannot be shown here. Open the link in FreeInk on your computer.",
-    "Ghi chú được chia sẻ này không hiển thị được ở đây. Hãy mở liên kết trong FreeInk trên máy tính.",
+    "This note cannot be shown here, but FreeInk on your computer may open it.",
+    "Ghi chú này không hiển thị được ở đây, nhưng FreeInk trên máy tính có thể mở được.",
   ],
   linkLater: [
     "To open the shared link, sign out first.",

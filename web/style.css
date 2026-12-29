@@ -227,20 +227,17 @@ strong {
 }
 
 /* Signing in: nothing but the form, so the bar above it steps back. */
-body:has(#login:not([hidden])) header {
+body:has(:is(#login, #visit):not([hidden])) header {
   background: none;
   border-color: transparent;
 }
-body:has(#login:not([hidden])) header :is(.logo, strong) {
+body:has(:is(#login, #visit):not([hidden])) header :is(.logo, strong) {
   display: none;
 }
 #login,
 #visit {
   width: min(400px, 92%);
-  margin: 0 auto;
-}
-#login {
-  margin-top: auto;
+  margin: auto;
   padding: 32px;
   text-align: center;
   background: var(--panel);
@@ -248,7 +245,7 @@ body:has(#login:not([hidden])) header :is(.logo, strong) {
   border-radius: 18px;
   box-shadow: 0 12px 40px #17273814;
 }
-#login .logo {
+:is(#login, #visit) .logo {
   width: 56px;
   height: 56px;
   margin-bottom: 12px;
@@ -277,8 +274,7 @@ label input {
   width: 100%;
   margin-top: 6px;
 }
-#login-state:empty,
-#link-state:empty {
+#login-state:empty {
   display: none;
 }
 #login > .trial {
@@ -292,23 +288,22 @@ label input {
   color: var(--accent);
   cursor: pointer;
 }
-#visit {
-  margin-bottom: auto;
-  padding: 20px 32px;
-  font-size: 14px;
+#visit button {
+  width: 100%;
+  margin-top: 8px;
 }
-#visit label {
-  margin: 0 0 6px;
-  color: var(--muted);
+#link-state {
+  margin: 8px 0 16px;
 }
-#visit p {
-  display: flex;
-  gap: 8px;
-  margin: 0 0 8px;
+#copied:empty,
+header [data-to-app] {
+  display: none;
 }
-#open-link {
-  background: var(--panel);
-  border: 1px solid var(--line);
+body:has(main.visiting:not([hidden])) header [data-to-app] {
+  display: inline-flex;
+}
+a {
+  color: var(--accent);
 }
 
 main {
