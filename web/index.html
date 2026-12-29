@@ -32,8 +32,13 @@
       <button id="enter" data-t="enter"></button>
     </form>
     <div role="status" id="status"></div>
+    <div id="sync" role="status">
+      <span id="message"></span
+      ><button hidden id="retry" data-t="retry"></button>
+    </div>
     <main hidden>
       <aside>
+        <button id="create" disabled data-t="create"></button>
         <input type="search" id="search" />
         <select id="folders"></select>
         <p id="count"></p>
@@ -44,6 +49,14 @@
           <button id="back" data-t="notes"></button><b></b
           ><button id="less">−</button><output>100%</output
           ><button id="more">+</button>
+        </div>
+        <div class="bar" id="tools" hidden>
+          <button data-tool id="pen" data-t="pen"></button>
+          <button data-tool id="highlighter" data-t="highlighter"></button>
+          <button data-tool id="eraser" data-t="eraser"></button>
+          <button id="undo" data-t="undo"></button>
+          <button id="redo" data-t="redo"></button>
+          <button id="append" data-t="append"></button>
         </div>
         <div id="scroll" tabindex="0">
           <p id="hint"></p>

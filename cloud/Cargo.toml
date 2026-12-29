@@ -13,3 +13,4 @@ freeink-sync.workspace = true
 uuid.workspace = true
 wasm-bindgen.workspace = true
 getrandom = { version = "=0.4.4", features = ["wasm_js"] }
+freeink-core.workspace = true

@@ -1,6 +1,6 @@
 # FreeInk Web design
 
-Stage 1 approved 2026-12-29. This is an online companion. Read existing accounts on the same origin. No persistent notes, tokens, keys, offline mode or service worker. Sections 1–3 record stage 0 experiments only. The plan below supersedes those recommendations.
+Stage 2 approved 2026-12-29 with physical pen testing deferred by the owner. This is an online companion. Read existing accounts on the same origin. No persistent notes, tokens, keys, offline mode or service worker. Sections 1–3 record stage 0 experiments only. The plan below supersedes those recommendations.
 
 Baseline: [FreeInk 1.31.0](https://github.com/freeink-app/freeink/tree/67a3044bf93413326fb077a6f7d9b8405738fafd/freeink-rs/crates), [Cloud 0.6.0 plus no-store](https://github.com/freeink-app/freeink-cloud/tree/8ae816e7d8e745444c05f3ff50164545449eda6f), [protocol 1](https://github.com/freeink-app/freeink-cloud/blob/8ae816e7d8e745444c05f3ff50164545449eda6f/docs/PROTOCOL.md). No upstream edits or changes to protocol, encryption, merging or note format. All results below are from synthetic data.
 
@@ -156,9 +156,19 @@ Complete when the section 4 reader works in English and Vietnamese, light and da
 
 ### Stage 2 · Write online
 
-Get owner approval and real pen results first. Add pen, highlighter, eraser, undo, redo, new note and new page only. Follow section 2 for input. Permit one writer tab. Send after about one second of rest. Use freeink-sync merging, preserve unknown fields and surface conflicts with copies. Pending edits live only in RAM. On disconnect explain the risk, keep the screen, stop input and warn before closing. Never silently discard drafts on lock, sign-out or failed saves.
+Record physical pen results when hardware is available. Add pen, highlighter, eraser, undo, redo, new note and new page only. Follow section 2 for input. Permit one writer tab. Send after about one second of rest. Use freeink-sync merging, preserve unknown fields and surface conflicts with copies. Pending edits live only in RAM. On disconnect explain the risk, keep the screen, stop input and warn before closing. Never silently discard drafts on lock, sign-out or failed saves.
 
 Finish after testing pressure, cancellation, undo and redo, a second tab, disconnect during upload, reconnect, concurrent desktop changes and reload after acknowledgement against a disposable server. Require zero silent losses and one writer. Target 0.8–1.5 s from rest to send and p95 frame interval under 33 ms during the section 1 replay while syncing and decoding PDF. Repeat physical pen checks and retain reader tests.
+
+#### Stage 2 implementation and checks
+
+The writer takes an exclusive Web Lock after sign-in. Other tabs or unsupported browsers stay read-only. Separate browser profiles and devices use server conflict checks. Pointer capture and coalesced samples feed LiveStrokeBuffer and WetDrySurface on the UI thread. A fresh stroke uses the current canvas as its dry background. The same Wasm binary runs separately for page and PDF decoding. The worker applies desktop erasure masks to ink, recording reversible changes by page. Undo history resets for a page when remote edits merge.
+
+After one second of rest the network worker reads current note heads. It merges the raw encrypted page's decoded JSON with freeink-sync, preserving unknown fields and object references. Deleted or incompatible pages become single-page recovery notes. New pages and manifests are pushed atomically. Revision IDs survive a lost response until the server acknowledges the same push. Edits during upload queue in RAM. On disconnect keep the page visible and pause writing. On logout or idle with pending changes hide the library and finish saving before revoking the session. Browser shutdown and crashes can still lose unacknowledged work.
+
+Run the README tests against the temporary server. The harness injects two native revisions after login via test-only stdin, one concurrent ink change and one deleted note. Chrome exercises merging, recovery copies, undo, redo, pressure, cancellation, a read-only second tab, lost acknowledgement, offline pause, reconnect, reload and deferred sign-out. It replays 120 points over 30 frames during a delayed push while the second tab opens the 50 MiB PDF. This measures browser scheduling under load, not pen-to-display latency. Firefox and WebKit also exercise mouse writing and acknowledgement in the extended suite.
+
+On the same Mac, Chrome started the push 1,029 ms after lift and reported 17 ms frame p95 during replay. First page after selection was 101 ms in Chrome, 136 ms in Firefox and 100 ms in WebKit. Scroll p95 was 18 ms in all three. Cloud Wasm grew from 453,150 to 744,553 bytes for merge, upload and native erasure logic. Ink grew from 7,892,271 to 7,912,717 bytes for the live pen. The additional UI Wasm instance, canvas readback per stroke and per-edited-page history need memory profiling on real tablets. No physical pen measurement was available.
 
 ### Stage 3 · Review before release
 

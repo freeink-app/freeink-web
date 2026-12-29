@@ -1,4 +1,4 @@
-//! Local test harness. The browser can sign in and read, never upload.
+//! Local test harness. Only the disposable account accepts edits.
 use axum::{
     extract::Request,
     http::{Method, StatusCode, header},
@@ -33,7 +33,8 @@ fn fixture() -> Value {
     })
 }
 
-fn seed(cloud: &Cloud) {
+fn seed(cloud: &Arc<Cloud>) {
+    let mut concurrent = vec![];
     let account = Key::random();
     let (kdf, password) = password_lock("made-up-password", &account).unwrap();
     let signed = cloud
@@ -63,6 +64,33 @@ fn seed(cloud: &Cloud) {
         let pages: Vec<_> = (0..if n == 0 { 200 } else { 10 })
             .map(|_| Uuid::new_v4())
             .collect();
+        if n == 0 || n == 4 {
+            let rev = Uuid::new_v4();
+            let part = if n == 0 { pages[0] } else { MANIFEST };
+            let mut doc = fixture();
+            doc["items"].as_array_mut().unwrap().push(json!({"kind":"stroke","id":"desktop","width":5,"points":[{"x":100,"y":370,"p":0.9},{"x":560,"y":370,"p":0.9}]}));
+            let body = if n == 0 {
+                Part::new(doc, Default::default(), 1)
+                    .seal(&account.of_note(note), note, part, rev)
+                    .iter()
+                    .map(|b| store(b))
+                    .collect()
+            } else {
+                vec![]
+            };
+            concurrent.push(Push {
+                note,
+                era: position.era,
+                seen: 0,
+                parts: vec![PushPart {
+                    part,
+                    rev,
+                    body,
+                    files: vec![],
+                    copy: false,
+                }],
+            });
+        }
         let title = match n {
             0 => "Bài tập".to_owned(),
             1 => "PDF".into(),
@@ -164,6 +192,20 @@ fn seed(cloud: &Cloud) {
             .unwrap()
             .seq;
     }
+    if std::env::args().nth(1).as_deref() == Some("--test") {
+        let server = cloud.clone();
+        std::thread::spawn(move || {
+            // Simulate desktop revisions after the browser has already read the originals.
+            let mut line = String::new();
+            if std::io::stdin().read_line(&mut line).unwrap() > 0 {
+                for mut push in concurrent {
+                    push.seen = position.seq;
+                    position.seq = server.push(&caller, &push).unwrap().seq;
+                }
+                println!("ready");
+            }
+        });
+    }
 }
 
 fn pdf_fixture() -> Vec<u8> {
@@ -194,6 +236,8 @@ async fn restrict(req: Request, next: Next) -> Response {
     let login = req.method() == Method::POST && matches!(path, "/v1/kdf" | "/v1/sessions");
     if req.method() != Method::GET
         && !login
+        && !(req.method() == Method::POST && path == "/v1/push")
+        && !(req.method() == Method::PUT && path.starts_with("/v1/objects/"))
         && !(req.method() == Method::DELETE && path.starts_with("/v1/sessions/"))
     {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
@@ -226,14 +270,15 @@ async fn main() {
         (name == "FREEINK_DATA").then(|| dir.path().to_str().unwrap().to_owned())
     })
     .unwrap();
-    let cloud = Cloud::open(config).unwrap();
+    let cloud = Arc::new(Cloud::open(config).unwrap());
     seed(&cloud);
-    let mut app = http::app(Arc::new(cloud));
+    let mut app = http::app(cloud);
     for name in [
         "index.html",
         "style.css",
         "NotoSans-LICENSE",
         "app.js",
+        "pen.js",
         "worker.js",
         "render.js",
         "ink.js",

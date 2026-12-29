@@ -1,6 +1,6 @@
 # FreeInk Web
 
-An online, read-only companion for FreeInk Cloud. The local harness creates a temporary loopback server with synthetic encrypted notes. Use only the disposable account below. Nothing is deployed.
+An online reading and handwriting companion for FreeInk Cloud. The local harness creates a temporary loopback server with synthetic encrypted notes. Use only the disposable account below. Nothing is deployed.
 
 ## Run on macOS or Linux
 
@@ -22,13 +22,17 @@ npm ci --ignore-scripts
 
 Wait for the printed address while the server seeds 200 notes. Open it on the same machine and sign in as `demo` with `made-up-password`. Filter by School and search for **Bài tập**. Scroll through its 200 pages, change zoom and try the PDF, Word and Unknown entries. Switch language and theme. Sign out before closing the tab to revoke the session. Restart to discard the test database.
 
-For the physical pen check use the stage-0 branch in a separate checkout and follow its README. The reader has no drawing surface for input.
+Choose **New note**, enter a title, then select **Pen**, **Highlighter** or **Eraser**. Use a mouse, pen or finger. Select the active tool again to go back to scrolling. Erasing affects ink only. Undo and redo apply to the last page you edited in the open note. **+ Page** adds ruled paper.
+
+Wait for **Saved** before leaving. One signed-in tab can write per origin and browser profile. Close other writing tabs and sign in again to take over. A failed save pauses input. Leave the tab open, reconnect and use **Retry** if needed. Unsent work lives only in memory. Closing or killing the tab can lose it. The local server discards everything at shutdown.
+
+For physical pen diagnostics use the stage-0 branch in a separate checkout. Repeat the same tests here, checking pressure, fast curves, palm rejection, side button, eraser and input lag.
 
 To repeat the extra browser checks, install Playwright's Firefox and WebKit with `PLAYWRIGHT_BROWSERS_PATH="$PWD/.work/browsers" node_modules/.bin/playwright-core install firefox webkit`, then run `PLAYWRIGHT_BROWSERS_PATH="$PWD/.work/browsers" npm test`.
 
 ## Dependencies
 
-- The Cargo workspace pins FreeInk desktop 1.31.0 for models, ink and rendering, and the Cloud revision for protocol 1 and the local test server. No patched sources. Cargo.lock pins transitive versions.
+- The Cargo workspace pins FreeInk desktop 1.31.0 for models, input, ink and rendering, and the Cloud revision for protocol 1 and the local test server. No patched sources. Cargo.lock pins transitive versions.
 - wasm-bindgen 0.2.131 generates typed glue. getrandom 0.4.4 selects browser randomness for the sync dependency. serde_json 1.0.157 and uuid 1.30.0 are the protocol's own data types.
 - The rendering worker uses hayro 0.10.0 directly for PDF pages, image and base64 for image validation, and Noto Sans Regular from cosmic-text 0.12.1 for Vietnamese. See the [font license](ink/NotoSans-LICENSE).
 - Only the local harness links the AGPL server. Axum 0.8.9 and Tokio 1.55.0 already serve Cloud. tempfile 3.27.0 isolates its database and objects.

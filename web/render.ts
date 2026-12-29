@@ -34,7 +34,16 @@ onmessage = async ({ data }) => {
         Object.keys(item).some((k) => !fields.has(k)),
       );
     const bytes = renderer.page(data.doc, width);
-    postMessage({ bytes, width, warning }, { transfer: [bytes.buffer] });
+    postMessage(
+      {
+        bytes,
+        width,
+        warning,
+        height,
+        template: JSON.stringify(page.template),
+      },
+      { transfer: [bytes.buffer] },
+    );
   } catch {
     postMessage({ error: true });
   }

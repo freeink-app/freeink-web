@@ -203,3 +203,26 @@ article:has(canvas) {
     font-size: 17px;
   }
 }
+#tools {
+  overflow-x: auto;
+  flex: none;
+  white-space: nowrap;
+}
+#sync {
+  text-align: center;
+  background: var(--selected);
+}
+#message:not(:empty) {
+  display: inline-block;
+  padding: 6px;
+}
+button[aria-pressed="true"],
+#create {
+  background: var(--blue);
+  color: var(--panel);
+}
+.drawing canvas {
+  touch-action: pinch-zoom;
+  cursor: crosshair;
+  user-select: none;
+}
