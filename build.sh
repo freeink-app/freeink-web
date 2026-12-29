@@ -6,7 +6,9 @@ if [ "$(wasm-bindgen --version)" != "wasm-bindgen 0.2.131" ]; then
   exit 1
 fi
 cargo build --locked -p web-demo
-cargo build --locked -p web-cloud -p web-ink --target wasm32-unknown-unknown --release
+# Without these the modules hold the folders of whoever builds them, and differ on every computer.
+CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/web" \
+  cargo build --locked -p web-cloud -p web-ink --target wasm32-unknown-unknown --release
 for name in cloud ink; do
   wasm-bindgen --target web --out-dir dist --out-name "$name" "target/wasm32-unknown-unknown/release/web_$name.wasm"
 done

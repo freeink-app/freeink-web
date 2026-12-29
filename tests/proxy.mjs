@@ -6,6 +6,8 @@ import {
   mkdtempSync,
   cpSync,
   appendFileSync,
+  readFileSync,
+  readdirSync,
   writeFileSync,
   renameSync,
   rmSync,
@@ -28,7 +30,22 @@ try {
       cwd: root,
       encoding: "utf8",
     }).trim();
+  // The files of an archive, which this build has to equal.
+  const archive = process.env.ARCHIVE;
+  if (archive) {
+    mkdirSync(root + "/public");
+    execFileSync("tar", ["-xzf", resolve(archive), "-C", root + "/public"]);
+  }
   const first = release();
+  if (archive) {
+    const files = readdirSync(root + "/public").sort();
+    assert.deepEqual(files, [first, "index.html"].sort());
+    assert.deepEqual(
+      readFileSync(root + "/public/index.html"),
+      readFileSync(root + "/" + first + ".html"),
+    );
+    console.log("Archive", first);
+  }
   assert.equal(release(), first);
   appendFileSync(root + "/dist/style.css", "\n/* Test release */\n");
   const second = release();
@@ -144,12 +161,14 @@ ProxyPassReverse "/v1/" "${backend}v1/"
     errors += issues.length;
   }
   await p.goto(url);
+  await p.waitForSelector("#login .trial >> text=Trial version");
   await audit();
   await p.fill("#user", "demo");
   await p.keyboard.press("Tab");
   await p.keyboard.type("made-up-password");
   await p.keyboard.press("Enter");
   await p.waitForSelector("#search:focus");
+  await p.waitForSelector("aside .trial >> text=Trial version");
   await p.keyboard.type("bài");
   await p.keyboard.press("Tab");
   await p.keyboard.press("Tab");
@@ -218,7 +237,7 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   await p.waitForSelector("canvas");
   await p.click("#pen");
   await p.waitForSelector("#pen[aria-pressed=true]");
-  const box = await p.locator("canvas").first().boundingBox();
+  const box = await p.locator("article").first().boundingBox();
   await p.mouse.move(box.x + 100, box.y + 350);
   await p.mouse.down();
   await p.mouse.move(box.x + 260, box.y + 350, { steps: 12 });
