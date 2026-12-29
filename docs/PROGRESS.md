@@ -1,6 +1,6 @@
 # Private trial · 2026-12-29
 
-Stages 2 to 6 are done, see [stage 6](DESIGN.md#stage-6--objects). The web uses the crates of FreeInk Cloud 0.7.1.
+Stages 2 to 6 are done, see [stage 6](DESIGN.md#stage-6--objects). The web uses the crates of FreeInk Cloud 0.8.0.
 
 The owner approved a private trial for a few invited people. Ready for it:
 
