@@ -257,8 +257,8 @@ async fn restrict(req: Request, next: Next) -> Response {
                 "/v1/push" | "/v1/objects/missing" | "/v1/revisions/unknown"
             ))
         && !(req.method() == Method::PUT && path.starts_with("/v1/objects/"))
-        // The desktop makes and ends links. The tests see that the browser never asks for it.
-        && !(matches!(*req.method(), Method::PUT | Method::DELETE) && path.starts_with("/v1/links/"))
+        && !(matches!(*req.method(), Method::PUT | Method::DELETE)
+            && path.starts_with("/v1/links/"))
         && !(req.method() == Method::DELETE && path.starts_with("/v1/sessions/"))
     {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
@@ -309,6 +309,7 @@ async fn main() {
         "pages.js",
         "pen.js",
         "saving.js",
+        "share.js",
         "words.js",
         "worker.js",
         "render.js",
@@ -340,8 +341,8 @@ async fn main() {
     println!("http://{address}/");
     if std::env::args().nth(1).as_deref() == Some("--test") {
         let thread = std::thread::spawn(move || elsewhere::listen(&cloud, address, concurrent));
-        // Otherwise the test would wait for the answer.
-        std::thread::spawn(|| thread.join().map_err(|_| std::process::exit(1)));
+        // Otherwise the test would wait for the answer, or this would outlive a test that broke.
+        std::thread::spawn(|| std::process::exit(thread.join().is_err().into()));
     }
     let app = app
         .layer(middleware::from_fn(restrict))

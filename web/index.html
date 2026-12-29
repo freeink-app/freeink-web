@@ -13,6 +13,7 @@
     <link rel="modulepreload" href="pages.js" />
     <link rel="modulepreload" href="pen.js" />
     <link rel="modulepreload" href="saving.js" />
+    <link rel="modulepreload" href="share.js" />
     <link rel="modulepreload" href="words.js" />
     <link rel="modulepreload" href="ink.js" />
   </head>
@@ -119,6 +120,7 @@
         <select id="folders" data-name="folders"></select>
         <p class="muted"><b data-t="notes"></b><span id="count"></span></p>
         <nav data-name="notes"></nav>
+        <button id="links-open" data-t="links" disabled></button>
         <button id="trash-open" data-t="trash" disabled></button>
         <p class="trial muted">
           <b data-t="trial"></b> <span data-t="trialText"></span>
@@ -205,6 +207,7 @@
     <div id="note-menu" popover>
       <button id="rename" data-t="rename"></button>
       <button id="move-note" data-t="moveNote"></button>
+      <button id="share-note" data-t="share"></button>
       <button id="remove-note" class="bad" data-t="removeNote"></button>
     </div>
     <div id="page-menu" popover>
@@ -270,9 +273,41 @@
       <h2 id="trash-title" data-t="trash"></h2>
       <p class="muted" data-t="trashText"></p>
       <p id="trash-state" role="status"></p>
-      <ul id="deleted"></ul>
+      <ul id="deleted" class="rows"></ul>
       <p class="actions">
         <button id="trash-close" data-t="close"></button>
+      </p>
+    </dialog>
+    <dialog id="share" aria-labelledby="share-title">
+      <h2 id="share-title" data-t="share"></h2>
+      <p>
+        <b id="share-name"></b><br />
+        <span data-t="shareText"></span>
+      </p>
+      <div id="share-old">
+        <input id="share-link" readonly data-name="link" />
+        <p class="muted" id="share-until"></p>
+      </div>
+      <label
+        ><span id="share-days-text"></span
+        ><select id="share-days"></select
+      ></label>
+      <p class="muted" data-t="shareHidden"></p>
+      <p id="share-state" role="status"></p>
+      <p class="actions">
+        <button id="share-close" data-t="close"></button>
+        <button id="share-end" class="bad" data-t="endLink"></button>
+        <button id="share-now"></button>
+        <button id="share-copy" class="primary" data-t="copyLink"></button>
+      </p>
+    </dialog>
+    <dialog id="links" aria-labelledby="links-title">
+      <h2 id="links-title" data-t="links"></h2>
+      <p class="muted" data-t="linksText"></p>
+      <p id="links-state" role="status"></p>
+      <ul id="all-links" class="rows"></ul>
+      <p class="actions">
+        <button id="links-close" data-t="close"></button>
       </p>
     </dialog>
     <dialog id="to-app" aria-labelledby="to-app-title">

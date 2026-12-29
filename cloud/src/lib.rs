@@ -1,6 +1,7 @@
 //! Online protocol 1 client. All secrets stay in the network worker.
 mod manage;
 mod news;
+mod share;
 mod visit;
 mod write;
 use freeink_sync::Error;
@@ -74,6 +75,7 @@ pub struct Reader {
     news: news::News,
     drafts: HashMap<Page, write::Draft>,
     pending: Option<write::Upload>,
+    copy: Option<share::Copy>,
     pdf: Option<FileRef>,
 }
 
@@ -155,6 +157,7 @@ impl Reader {
             news: Default::default(),
             drafts: Default::default(),
             pending: None,
+            copy: None,
             pdf: None,
         }
     }

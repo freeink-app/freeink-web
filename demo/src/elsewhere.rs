@@ -8,7 +8,7 @@ use freeink_sync::api::{Api, Http, Request};
 use freeink_sync::client::Client;
 use freeink_sync::content::{Part, Reader};
 use freeink_sync::crypto::Key;
-use freeink_sync::share::Address;
+use freeink_sync::share::{Address, Piece, open};
 use freeink_sync::wire::{Hash, LinkPart, MANIFEST, Push, PutLink};
 use rusqlite::{Connection, params};
 use serde::{Serialize, de::DeserializeOwned};
@@ -57,6 +57,7 @@ pub fn listen(cloud: &Cloud, address: SocketAddr, concurrent: Vec<Push>) {
             // The same link each time, with the note as it is now.
             "share" => desktop.share(title),
             "end" => desktop.end(title),
+            "open-link" => open_link(address, title),
             "bad-links" => desktop.bad_links(),
             "sessions" => {
                 let count = |r: &rusqlite::Row| r.get::<_, i64>(0);
@@ -111,6 +112,22 @@ fn sign_in(address: SocketAddr) -> (Api<Net>, Key) {
     let access = api.sign_in("demo", "made-up-password", "Desktop").unwrap();
     api.token = Some(access.token);
     (api, access.key)
+}
+
+/// What the desktop app gets from a link.
+fn open_link(address: SocketAddr, link: &str) -> Value {
+    let link = Address::read(link).unwrap();
+    let (mut note, mut pages, mut size) = (Value::Null, 0, 0);
+    let take = |piece| {
+        match piece {
+            Piece::Begin { manifest } => note = manifest,
+            Piece::Page { .. } => pages += 1,
+            Piece::File { bytes, .. } => size += bytes.len(),
+        }
+        Ok(())
+    };
+    open(Net(address), &link, take).unwrap();
+    json!({"manifest": note, "pages": pages, "bytes": size})
 }
 
 /// What the desktop app makes of pages and items: see `Types` in its `cloud.rs`.

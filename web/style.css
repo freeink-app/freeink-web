@@ -167,6 +167,7 @@ strong {
 #back,
 #note-open,
 #page-open,
+#links-open,
 #trash-open {
   background: none;
 }
@@ -176,6 +177,7 @@ strong {
 #back:hover,
 #note-open:hover,
 #page-open:hover,
+#links-open:hover,
 #trash-open:hover {
   background: var(--hover);
 }
@@ -609,29 +611,33 @@ dialog h2 {
 .bad {
   color: var(--bad);
 }
-#deleted {
+.rows {
   max-height: 50vh;
   overflow: auto;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-#deleted li {
+.rows li {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 6px 4px;
 }
-#deleted span {
+.rows span {
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-#trash-state:empty {
+#trash-state:empty,
+#links-state:empty,
+#share-state:empty {
   display: none;
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin: 18px 0 0;

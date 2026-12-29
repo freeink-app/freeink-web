@@ -87,10 +87,11 @@ function controls() {
     still = allowed && !pending(),
     flags = focus ? (history.get(key(focus)) ?? 0) : 0;
   button("create").disabled = !still;
-  button("trash-open").disabled = !still;
+  button("trash-open").disabled = button("links-open").disabled = !still;
   const isOpen = !!selected?.pages.length;
   button("note-open").hidden = !isOpen || leaving || expired;
   button("note-open").disabled = button("page-open").disabled = !still;
+  button("share-note").disabled = !!selected?.unreadable;
   el("tools").hidden = !isOpen || selected!.word || !writing;
   button("undo").disabled = !allowed || !(flags & 1) || working || !!saving;
   button("redo").disabled = !allowed || !(flags & 2) || working || !!saving;
