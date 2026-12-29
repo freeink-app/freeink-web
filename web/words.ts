@@ -59,10 +59,23 @@ export const words = {
 
   // Links
   visitTitle: ["Shared note", "Ghi chú được chia sẻ"],
-  toApp: ["Open in the app", "Mở trong app"],
+  toApp: ["Open in FreeInk desktop", "Mở trong FreeInk desktop"],
   toAppText: [
-    "Copy this link. In FreeInk on your computer choose “Open a shared link” and paste it. You get a copy of your own.",
-    "Chép liên kết này. Trong FreeInk trên máy tính, chọn “Mở liên kết chia sẻ” rồi dán vào. Bạn sẽ có một bản sao của riêng mình.",
+    "You get a copy of your own that you can write on.",
+    "Bạn sẽ có một bản sao của riêng mình để viết lên.",
+  ],
+  toAppBy: [
+    "FreeInk should open now. If it does not, open the link yourself:",
+    "FreeInk sẽ tự mở. Nếu không thấy, bạn tự mở liên kết như sau:",
+  ],
+  toApp1: ["Open FreeInk on your computer.", "Mở FreeInk trên máy tính."],
+  toApp2: [
+    "In the menu ••• at the top right, choose “Open a shared link…”.",
+    "Trong menu ••• ở góc trên bên phải, chọn “Mở liên kết chia sẻ…”.",
+  ],
+  toApp3: [
+    "Paste this link and choose “Open note”.",
+    "Dán liên kết dưới đây rồi bấm “Mở ghi chú”.",
   ],
   link: ["The link", "Liên kết"],
   copyLink: ["Copy the link", "Chép liên kết"],
@@ -89,6 +102,43 @@ export const words = {
     "Để mở liên kết chia sẻ, hãy đăng xuất trước.",
   ],
   visiting: ["Shared note, read only", "Ghi chú được chia sẻ, chỉ xem"],
+
+  // How to use it
+  guide: ["How to use FreeInk", "Hướng dẫn sử dụng"],
+  site: [
+    "The whole guide and the app for your computer: freeink.huythedev.com",
+    "Hướng dẫn đầy đủ và app cho máy tính: freeink.huythedev.com",
+  ],
+  guideWrite: ["Write", "Viết"],
+  guideWriteText: [
+    "Choose the pen or the highlighter and write on the page. Color and width are beside the page, or behind the round button. The eraser removes ink.",
+    "Chọn Bút mực hoặc Bút đánh dấu rồi viết lên trang. Màu và độ dày nằm cạnh trang giấy, hoặc sau nút tròn. Tẩy dùng để xóa nét bút.",
+  ],
+  guideMove: ["Move and zoom", "Cuộn và phóng to"],
+  guideMoveText: [
+    "Two fingers move and zoom the page at any time. With a mouse, choose View and drag, or turn the wheel while holding Ctrl. A click on the page number leads to another page.",
+    "Dùng hai ngón để cuộn và phóng to bất cứ lúc nào. Với chuột, chọn Xem rồi kéo trang, hoặc giữ Ctrl và lăn chuột. Bấm vào số trang để tới trang khác.",
+  ],
+  guideChange: ["Shapes, text and images", "Hình, chữ và ảnh"],
+  guideChangeText: [
+    "You can also paste an image or drop it on the page. Draw around things with the lasso to move or delete them.",
+    "Ảnh cũng có thể dán hoặc kéo thả vào trang. Dùng Khoanh chọn khoanh quanh thứ cần sửa để di chuyển hoặc xóa.",
+  ],
+  guideNotes: ["Notes and pages", "Ghi chú và trang"],
+  guideNotesText: [
+    "The button ••• beside the name renames, moves, shares or deletes the note. The one beside the page number changes the paper, moves or deletes the page. Everything is saved by itself.",
+    "Nút ••• cạnh tên dùng để đổi tên, chuyển thư mục, chia sẻ hoặc xóa ghi chú. Nút ••• cạnh số trang dùng để đổi giấy, chuyển hoặc xóa trang. Mọi thứ tự lưu.",
+  ],
+  guideKeys: ["Keys", "Phím tắt"],
+  guideKeysText: [
+    "V view, P pen, H highlighter, E eraser, L lasso, S shapes, T text, Ctrl or Cmd + Z undo.",
+    "V xem, P bút mực, H đánh dấu, E tẩy, L khoanh chọn, S hình dạng, T văn bản, Ctrl hoặc Cmd + Z hoàn tác.",
+  ],
+  guideApp: ["Only in the app", "Chỉ có trong app"],
+  guideAppText: [
+    "Open PDF and Word files, print, and see earlier versions with FreeInk on your computer.",
+    "Mở tệp PDF và Word, in, và xem phiên bản cũ bằng FreeInk trên máy tính.",
+  ],
 
   // Sharing, with the words of the desktop app
   share: ["Share a note", "Chia sẻ ghi chú"],

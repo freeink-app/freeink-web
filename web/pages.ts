@@ -1,3 +1,4 @@
+import { take as takeCover } from "./covers.js";
 import { el, label, t } from "./dom.js";
 import { post } from "./link.js";
 import { name, select, selected, type Note } from "./list.js";
@@ -332,6 +333,7 @@ export function display(data: Page) {
       canvas.textContent = data.accessibleText;
       drawn(card)?.remove();
       card.append(canvas);
+      if (selected) takeCover(selected.index, card.dataset.page!, canvas);
       describe(card);
     }
   }

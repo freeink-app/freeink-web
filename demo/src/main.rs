@@ -302,6 +302,7 @@ async fn main() {
         "style.css",
         "NotoSans-LICENSE",
         "app.js",
+        "covers.js",
         "dom.js",
         "link.js",
         "list.js",

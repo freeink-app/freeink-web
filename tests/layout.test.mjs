@@ -19,7 +19,7 @@ test("the page keeps its place and everything is in reach", async (t) => {
     page.setDefaultTimeout(10000);
     await sign(page, server.url);
     await open(page, "Note 010");
-    await page.locator("canvas").first().waitFor();
+    await page.locator("article canvas").first().waitFor();
     return page;
   };
   const pressed = (page, id) =>
@@ -70,7 +70,7 @@ test("the page keeps its place and everything is in reach", async (t) => {
   await pressed(page, "pen");
   await page.keyboard.press("p");
   await pressed(page, "pen");
-  const { x, y } = await page.locator("canvas").first().boundingBox();
+  const { x, y } = await page.locator("article canvas").first().boundingBox();
   await page.mouse.move(x + 100, y + 300);
   await page.mouse.down();
   await page.mouse.move(x + 300, y + 320, { steps: 8 });

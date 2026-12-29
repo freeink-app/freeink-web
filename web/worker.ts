@@ -218,6 +218,47 @@ async function draw(data: {
   }
 }
 
+// The top of a page for the list of notes. It has a renderer of its own, so that nothing here can
+// mix with the note that is open.
+let small: Worker | undefined, smallWatchdog: number;
+// Pieces of 8 MB. The list would load too much with larger PDF files.
+const SMALL_PDF = 1;
+async function cover(data: { index: number; page: string; width: number }) {
+  const { index, page } = data;
+  const failed = () => {
+    clearTimeout(smallWatchdog);
+    small?.terminate();
+    small = undefined;
+    postMessage({ cover: data });
+  };
+  try {
+    await bringAll(reader!.page_paths(index, page));
+    const doc = reader!.open(index, page);
+    const paths = reader!.pdf_paths();
+    if (paths.length > SMALL_PDF)
+      return postMessage({ cover: { ...data, large: true } });
+    await bringAll(paths);
+    const file = paths.length ? reader!.pdf_bytes() : undefined;
+    small ??= new Worker("./render.js", { type: "module" });
+    small.onerror = failed;
+    small.onmessage = ({ data: { error, bytes, width } }) => {
+      if (error) return failed();
+      clearTimeout(smallWatchdog);
+      postMessage(
+        { cover: { index, page, width, bytes } },
+        { transfer: [bytes.buffer] },
+      );
+    };
+    smallWatchdog = setTimeout(failed, 15000);
+    small.postMessage(
+      { doc, file, width: data.width },
+      file ? [file.buffer] : [],
+    );
+  } catch {
+    postMessage({ cover: data });
+  }
+}
+
 // The note as the server has it now, after its last news.
 let stopped = 0;
 async function share(data: {
@@ -259,7 +300,9 @@ async function links(before?: () => unknown) {
 async function handle(data: any) {
   if (data.logout) {
     decoder?.terminate();
+    small?.terminate();
     clearTimeout(watchdog);
+    clearTimeout(smallWatchdog);
     let ended = true;
     try {
       reader?.logout();
@@ -319,7 +362,8 @@ async function handle(data: any) {
     } catch (error) {
       postMessage({ failed: reason(error) });
     }
-  } else if (data.links) await links();
+  } else if (data.cover) await cover(data.cover);
+  else if (data.links) await links();
   else if (data.share) await links(() => share(data.share));
   else if (data.endLink) await links(() => reader!.end_link(data.endLink));
   else if (data.giveUp) reader.give_up(data.giveUp.index, data.giveUp.page);

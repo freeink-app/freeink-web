@@ -72,7 +72,7 @@ try {
       assert.equal(await page.locator("article").count(), 200);
       assert.ok(await page.locator("article:first-child span").textContent());
       const diff = await page.evaluate((base64) => {
-        const ctx = document.querySelector("canvas").getContext("2d");
+        const ctx = document.querySelector("article canvas").getContext("2d");
         const bytes = ctx.getImageData(0, 0, 816, 1056).data;
         const expected = atob(base64);
         let count = 0,
@@ -109,7 +109,7 @@ try {
       );
       await click("#more");
       await page.waitForFunction(
-        () => document.querySelector("canvas")?.width === 1020,
+        () => document.querySelector("article canvas")?.width === 1020,
       );
       await click("#less");
       const scroll = await page.evaluate(async () => {
@@ -133,7 +133,7 @@ try {
         Math.round(scroll),
         Math.round(performance.now() - end),
       );
-      assert.ok((await page.locator("canvas").count()) <= 5);
+      assert.ok((await page.locator("article canvas").count()) <= 5);
       for (let n = 2; n <= 13; n++) {
         const card = page.locator(`article:nth-child(${n})`);
         await card.evaluate((c) => c.scrollIntoView());

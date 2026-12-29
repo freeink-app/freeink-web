@@ -1,3 +1,4 @@
+import * as covers from "./covers.js";
 import { button, copyText, el, label, root, t, translate } from "./dom.js";
 import { connect, disconnect, isOn, post, prepare } from "./link.js";
 import * as list from "./list.js";
@@ -62,6 +63,7 @@ function reset(error?: Label) {
   share.close();
   lose.close();
   toApp.close();
+  (el("guide") as HTMLDialogElement).close();
   saving.clear();
   pages.closeNotes();
   list.clear();
@@ -228,6 +230,7 @@ function receive(data: any) {
   else if (data.links) share.showLinks(data.links);
   else if (data.linksFailed) share.linksFailed(data.linksFailed);
   else if (data.sharing) share.sharing(data.sharing);
+  else if (data.cover) covers.show(data.cover);
   else if (data.picked) pages.picked(data.picked);
   else if ("deleted" in data) manage.showDeleted(data.deleted);
   else if (data.bytes || data.error) {
@@ -265,13 +268,23 @@ el("visit-enter").onclick = () => {
 for (const b of document.querySelectorAll<HTMLElement>("[data-to-app]"))
   b.onclick = () => {
     address.value = location.origin + "/s" + location.hash;
-    label(el("copied"));
     toApp.showModal();
+    copy();
+    // The app listens to this address. There is none for phones, and without the app a browser
+    // does nothing or says that it does not know the address.
+    const canTry = matchMedia("(pointer: fine)").matches;
+    el("by-itself").hidden = !canTry;
+    if (canTry) location.href = address.value.replace(/^https?:/, "freeink:");
   };
-el("copy").onclick = () => {
+function copy() {
   address.select();
   copyText(address.value, el("copied"));
-};
+}
+el("copy").onclick = copy;
+const guide = el("guide") as HTMLDialogElement;
+for (const b of document.querySelectorAll<HTMLElement>("[data-guide]"))
+  b.onclick = () => guide.showModal();
+el("guide-close").onclick = () => guide.close();
 el("to-app-close").onclick = () => toApp.close();
 form.onsubmit = (e) => {
   e.preventDefault();
