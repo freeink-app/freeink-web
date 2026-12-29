@@ -82,6 +82,8 @@ pub struct Reader {
     pdf: Option<FileRef>,
     /// The pictures of the last pages, by their first object.
     pictures: HashMap<Hash, Vec<u8>>,
+    /// The places that the last `strike` changed, and how many pieces are left of each.
+    struck: Vec<(usize, usize)>,
 }
 
 const TOO_LARGE: &str = "page size";
@@ -165,6 +167,7 @@ impl Reader {
             copy: None,
             pdf: None,
             pictures: Default::default(),
+            struck: vec![],
         }
     }
     /// Where the worker can get these objects before they are asked for one by one.
@@ -213,12 +216,16 @@ impl Reader {
         self.api.end_session(self.session).map_err(code)
     }
     pub fn open(&mut self, index: usize, page: &str) -> Result<String, JsError> {
-        let bad = || JsError::new("Missing");
         let key = (index, page.parse()?);
-        let mut part = match self.drafts.get(&key) {
+        let part = match self.drafts.get(&key) {
             Some(draft) => draft.local.clone(),
             None => self.original(key).map_err(code)?.0,
         };
+        self.document(part)
+    }
+    /// With its pictures, and remembers its PDF.
+    fn document(&mut self, mut part: Part) -> Result<String, JsError> {
+        let bad = || JsError::new("Missing");
         let mut left = 32 * 1024 * 1024u64;
         put_pictures(&mut part.doc, |id| {
             let picture = part.files.get(id).ok_or(Error::Damaged("picture"))?;

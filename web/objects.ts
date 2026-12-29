@@ -1,6 +1,7 @@
 // Shapes, texts, pictures, and what is selected on a page. All of it lies in a layer over the
 // canvas until the worker has drawn it.
 import { label, t } from "./dom.js";
+import { Drawing } from "./ink.js";
 
 type Point = [number, number];
 type Box = [number, number, number, number];
@@ -8,6 +9,8 @@ type Box = [number, number, number, number];
 type Command =
   | { do: "remove"; ids: string[] }
   | { do: "move"; ids: string[]; dx: number; dy: number }
+  | { do: "copy"; ids: string[]; to: string[]; dx: number; dy: number }
+  | { do: "add"; item: object }
   | { do: "text"; id: string; to: string }
   | { do: "fit"; id: string; to: Box };
 type Words = {
@@ -24,7 +27,13 @@ export type Picked = {
   box: Box;
   only: Words | { image: true } | null;
 };
-export type Look = { color: string; width: number; shape: string };
+export type Look = {
+  color: string;
+  width: number;
+  shape: string;
+  dashed: boolean;
+  square: boolean;
+};
 export type Tool = "select" | "text" | "shape";
 export const isObject = (tool: string): tool is Tool =>
   ["select", "text", "shape"].includes(tool);
@@ -38,16 +47,11 @@ const svg = (name: string, values: Record<string, string | number>) => {
   return node;
 };
 
-function outline(shape: string, [x, y]: Point, [x2, y2]: Point) {
-  const middle = (x + x2) / 2;
-  if (shape === "ellipse") {
-    const rx = Math.abs(x2 - x) / 2,
-      ry = Math.abs(y2 - y) / 2;
-    return `M${middle - rx} ${(y + y2) / 2}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0`;
-  }
-  if (shape === "rect") return `M${x} ${y}H${x2}V${y2}H${x}z`;
-  if (shape === "triangle") return `M${middle} ${y}L${x2} ${y2}H${x}z`;
-  return `M${x} ${y}L${x2} ${y2}`;
+function outline(line: Float64Array) {
+  let d = "";
+  for (let i = 0; i < line.length; i += 2)
+    d += (i ? "L" : "M") + line[i] + " " + line[i + 1];
+  return d;
 }
 
 export function objects(
@@ -177,18 +181,28 @@ export function objects(
     if (isShape) {
       path.setAttribute("stroke", look.color);
       path.setAttribute("stroke-width", String(look.width));
+      // The same as `dashes` in freeink-ink.
+      const dash = String(look.width * 2 + 4);
+      if (look.dashed) path.setAttribute("stroke-dasharray", dash);
     } else path.setAttribute("class", "lasso");
-    const area: Point[] = [];
+    let area: Point[] = [];
+    const figure = ([x, y]: Point, [x2, y2]: Point) =>
+      new Drawing(look.shape, x, y, x2, y2, look.width);
     const it = drag(
       e,
       canvas,
       card,
       (at) => {
-        area.push(at);
-        const d = isShape
-          ? outline(look.shape, it.from, at)
-          : "M" + [it.from, ...area].map((p) => p.join(" ")).join("L");
-        path.setAttribute("d", d);
+        if (isShape) {
+          const drawing = figure(it.from, at);
+          path.setAttribute("d", outline(drawing.line()));
+          return drawing.free();
+        }
+        const [x, y] = it.from;
+        if (look.square) area = [[at[0], y], at, [x, at[1]], it.from];
+        else area.push(at);
+        const line = [it.from, ...area].map((p) => p.join(" ")).join("L");
+        path.setAttribute("d", "M" + line);
       },
       (at, moved, given) => {
         over();
@@ -200,11 +214,10 @@ export function objects(
         } else if (!given || !moved) above.remove();
         else {
           above.classList.add("late");
-          const [x, y] = it.from,
-            [x2, y2] = at;
-          const { shape, width, color } = look;
-          const item = { kind: "shape", shape, x, y, x2, y2, width, color };
-          commit(card, JSON.stringify(item));
+          const drawing = figure(it.from, at);
+          const item = JSON.parse(drawing.item(look.color, look.dashed));
+          drawing.free();
+          send(card, { do: "add", item });
         }
       },
     );
@@ -304,7 +317,23 @@ export function objects(
       unselect();
       send(card, { do: "remove", ids });
     };
-    const act = (key: "edit" | "remove", work: () => void) => {
+    // A copy a little beside it, which is selected then.
+    const copy = () => {
+      const by = (end: number, limit: number) => (end + 18 > limit ? -18 : 18),
+        dx = by(x + w, PAGE),
+        dy = by(y + h, height),
+        to = ids.map(() => crypto.randomUUID());
+      unselect();
+      send(card, { do: "copy", ids, to, dx, dy });
+      const words = only && "text" in only;
+      select(card, {
+        turn,
+        ids: to,
+        box: [x + dx, y + dy, w, h],
+        only: words ? { ...only, x: only.x + dx, y: only.y + dy } : only,
+      });
+    };
+    const act = (key: "edit" | "duplicate" | "remove", work: () => void) => {
       const b = document.createElement("button");
       label(b, key);
       if (key === "remove") b.className = "bad";
@@ -317,6 +346,7 @@ export function objects(
         unselect();
         write(card, only, ids[0]);
       });
+    act("duplicate", copy);
     act("remove", remove);
     // What is moved goes along as a picture.
     const lift = () => {
@@ -369,6 +399,7 @@ export function objects(
         put(dx, dy);
       } else if (e.key === "Delete" || e.key === "Backspace") remove();
       else if (e.key === "Escape") unselect();
+      else if (e.key.toLowerCase() === "d" && (e.ctrlKey || e.metaKey)) copy();
       else return;
       e.preventDefault();
     };

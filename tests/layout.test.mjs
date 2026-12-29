@@ -36,7 +36,15 @@ test("the page keeps its place and everything is in reach", async (t) => {
     const top = async () =>
       (await page.locator("article").first().boundingBox()).y;
     const before = await top();
-    for (const id of ["pen", "eraser", "shape", "text", "select", "hand"]) {
+    for (const id of [
+      "pen",
+      "pencil",
+      "eraser",
+      "shape",
+      "text",
+      "select",
+      "hand",
+    ]) {
       await page.click("#" + id);
       await pressed(page, id);
       assert.equal(await top(), before, `${id} at ${width}`);

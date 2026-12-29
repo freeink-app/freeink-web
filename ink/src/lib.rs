@@ -160,7 +160,7 @@ impl Renderer {
     }
 }
 
-use freeink_core::PageTemplate;
+use freeink_core::{Figure, PageTemplate, line_ink, set_dashed};
 use freeink_ink::{InkTool, StrokeStyle};
 use freeink_input::{InputSource, LiveStrokeBuffer, PointerEvent, PointerPhase};
 use freeink_render::DirtyRect;
@@ -195,7 +195,7 @@ impl Paper {
         height: f64,
         width: u32,
         pixels: &[u8],
-        highlight: bool,
+        tool: &str,
         color: String,
         ink_width: f64,
     ) -> Result<Paper, JsError> {
@@ -204,10 +204,10 @@ impl Paper {
         let mut surface = WetDrySurface::new(scale);
         surface.resize(scale, (816., height));
         surface.show_pixels(width, pixels);
-        let tool = if highlight {
-            InkTool::Highlighter
-        } else {
-            InkTool::Pen
+        let tool = match tool {
+            "highlighter" => InkTool::Highlighter,
+            "pencil" => InkTool::Pencil,
+            _ => InkTool::Pen,
         };
         Ok(Paper {
             surface,
@@ -221,6 +221,10 @@ impl Paper {
             color,
             stroke: LiveStrokeBuffer::start(tool, true, false),
         })
+    }
+    /// The highlighter has no dashes.
+    pub fn dash(&mut self) {
+        self.style.dashed = self.style.tool != InkTool::Highlighter;
     }
     pub fn sample(&mut self, pen: bool, up: bool, values: &[f64]) {
         let &[x, y, pressure, tilt_x, tilt_y, twist, time_ms] = values else {
@@ -268,7 +272,7 @@ impl Paper {
                 smoothing: Some(style.smoothing),
                 points,
                 cut: style.cut,
-                dashed: false,
+                dashed: style.dashed,
                 erasures: vec![],
             };
             result = serde_json::to_string(&item).ok();
@@ -281,5 +285,60 @@ impl Paper {
             self.show(area);
         }
         result
+    }
+}
+
+/// A shape by its name in the desktop app, from one corner to the other.
+#[wasm_bindgen]
+pub struct Drawing {
+    figure: Figure,
+    ends: [(f64, f64); 2],
+    width: f64,
+}
+
+#[wasm_bindgen]
+impl Drawing {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        name: &str,
+        x: f64,
+        y: f64,
+        x2: f64,
+        y2: f64,
+        width: f64,
+    ) -> Result<Drawing, JsError> {
+        let mut all = Figure::ALL.iter();
+        let (figure, _) = all.find(|(_, it)| *it == name).ok_or_else(invalid)?;
+        Ok(Drawing {
+            figure: *figure,
+            ends: [(x, y), (x2, y2)],
+            width,
+        })
+    }
+    /// Its line, as x and y in turn.
+    pub fn line(&self) -> Vec<f64> {
+        let [from, to] = self.ends;
+        let line = self.figure.line(from, to, self.width);
+        line.into_iter().flat_map(|(x, y)| [x, y]).collect()
+    }
+    /// What is saved, as JSON.
+    pub fn item(&self, color: String, dashed: bool) -> Result<String, JsError> {
+        let ([from, to], width) = (self.ends, self.width);
+        let mut item = match self.figure {
+            Figure::Known(shape) => Item::Shape {
+                id: None,
+                shape,
+                x: from.0,
+                y: from.1,
+                x2: to.0,
+                y2: to.1,
+                color,
+                width,
+                erasures: vec![],
+            },
+            figure => line_ink(None, &figure.line(from, to, width), &color, width),
+        };
+        set_dashed(&mut item, dashed);
+        serde_json::to_string(&item).map_err(|_| invalid())
     }
 }

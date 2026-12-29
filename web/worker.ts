@@ -108,6 +108,7 @@ let visiting = false;
 let decoder: Worker | undefined;
 let current: string | undefined;
 let currentNote: number | undefined;
+let turn: number | undefined;
 let watchdog: number;
 
 const reason = (error: unknown) =>
@@ -188,6 +189,9 @@ async function draw(data: {
   width: number;
   next: string[];
   bare?: "too" | "only";
+  // The way of the eraser for whole things so far. `turn` tells one swipe from another.
+  way?: string;
+  turn?: number;
 }) {
   try {
     if (current && currentNote !== data.index) {
@@ -204,7 +208,13 @@ async function draw(data: {
     const here = bringAll(mine);
     bringAll(soon);
     await here;
-    const doc = reader!.open(data.index, data.page);
+    let doc: string | undefined;
+    if (data.way) {
+      const isNew = turn !== data.turn;
+      turn = data.turn;
+      doc = reader!.strike(data.index, data.page, data.way, isNew);
+      if (!doc) return postMessage({ same: true });
+    } else doc = reader!.open(data.index, data.page);
     const id = reader!.pdf_id();
     const isNew = id && current !== id;
     if (isNew) await bringAll(reader!.pdf_paths());
@@ -354,7 +364,8 @@ async function handle(data: any) {
     const { index, page, command } = data.edit;
     try {
       const history = reader.edit(index, page, command);
-      const refresh = !command.includes('"kind":"stroke"');
+      // Ink of a pen is on the screen already.
+      const refresh = !command.startsWith('{"kind":"stroke"');
       postMessage({ edited: { index, page, history, refresh } });
     } catch (error) {
       postMessage({ failed: reason(error) });

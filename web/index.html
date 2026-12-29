@@ -233,6 +233,16 @@
           </button>
           <button
             data-tool
+            id="pencil"
+            data-name="pencil"
+            aria-keyshortcuts="K"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m3 21 1-5L17 3l4 4L8 20zM14 6l4 4M4 16l4 4" /></svg
+            ><span data-t="pencil"></span>
+          </button>
+          <button
+            data-tool
             id="highlighter"
             data-name="highlighter"
             aria-keyshortcuts="H"
@@ -283,40 +293,141 @@
           </button>
         </div>
         <div id="ink" role="group" data-name="ink" popover hidden>
-          <div id="shapes" role="group" data-name="shapes">
-            <button data-shape="line" data-name="line">
+          <div
+            class="kinds"
+            role="group"
+            data-name="eraserKind"
+            data-for="eraser"
+          >
+            <button data-kind="whole" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="m7 20-5-5L14 3l7 7-10 10zM7 10l7 7M11 20h11M1 3l4 4M5 3 1 7"
+                /></svg
+              ><span data-t="eraseWhole"></span></button
+            ><button data-kind="part" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m7 20-5-5L14 3l7 7-10 10zM7 10l7 7M11 20h11" /></svg
+              ><span data-t="erasePart"></span>
+            </button>
+          </div>
+          <div
+            class="kinds"
+            role="group"
+            data-name="lassoKind"
+            data-for="select"
+          >
+            <button data-kind="free" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M7 16c-3-1-4-3-4-5 0-4 4-7 9-7s9 3 9 7-4 7-9 7c-1 0-2 0-3-.500M7 14a2 2 0 1 1 0 4 2 2 0 0 1 0-4M8 18c0 2-1 3-3 3"
+                /></svg
+              ><span data-t="lassoFree"></span></button
+            ><button data-kind="square" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M10 4h4M10 20h4M3 11v2M21 11v2"
+                /></svg
+              ><span data-t="lassoSquare"></span>
+            </button>
+          </div>
+          <div id="shapes" role="group" data-name="shapes" data-for="shape">
+            <button data-shape="Line" data-name="line">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 19 19 5" />
               </svg></button
-            ><button data-shape="arrow" data-name="arrow">
+            ><button data-shape="Arrow" data-name="arrow">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 19 19 5M10 5h9v9" />
               </svg></button
-            ><button data-shape="rect" data-name="rect">
+            ><button data-shape="Double arrow" data-name="doubleArrow">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 19 19 5M12 5h7v7M5 12v7h7" />
+              </svg></button
+            ><button data-shape="Axes" data-name="axes">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12h18M17 8l4 4-4 4M12 21V3M8 7l4-4 4 4" />
+              </svg></button
+            ><button data-shape="Cube" data-name="cube">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M3 7.5L3 21L16.5 21L16.5 7.5L3 7.5L7.5 3L21 3L16.5 7.5L21 3L21 16.5L16.5 21"
+                />
+              </svg></button
+            ><button data-shape="Rectangle" data-name="rect">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 6h16v12H4z" />
               </svg></button
-            ><button data-shape="ellipse" data-name="ellipse">
+            ><button data-shape="Ellipse" data-name="ellipse">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 12a9 6 0 1 0 18 0 9 6 0 1 0-18 0" />
               </svg></button
-            ><button data-shape="triangle" data-name="triangle">
+            ><button data-shape="Triangle" data-name="triangle">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 5 21 19H3z" />
+              </svg></button
+            ><button data-shape="Right triangle" data-name="rightTriangle">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 4 20 20H4z" />
+              </svg></button
+            ><button data-shape="Diamond" data-name="diamond">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3l9 9-9 9-9-9z" />
+              </svg></button
+            ><button data-shape="Parallelogram" data-name="parallelogram">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 6h13l-5 12H3z" />
+              </svg></button
+            ><button data-shape="Trapezoid" data-name="trapezoid">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 6h8l5 12H3z" />
+              </svg></button
+            ><button data-shape="Pentagon" data-name="pentagon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3L21 9.9L17.6 21L6.4 21L3 9.9L12 3" />
+              </svg></button
+            ><button data-shape="Hexagon" data-name="hexagon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7.5 3L16.5 3L21 12L16.5 21L7.5 21L3 12L7.5 3" />
+              </svg></button
+            ><button data-shape="Star" data-name="star">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 3L14.1 9.9L21 9.9L15.4 14.1L17.6 21L12 16.8L6.4 21L8.6 14.1L3 9.9L9.9 9.9L12 3"
+                />
               </svg>
             </button>
           </div>
-          <button data-color="#262e3a" data-name="black"></button>
-          <button data-color="#db464c" data-name="red"></button>
-          <button data-color="#f0a829" data-name="orange"></button>
-          <button data-color="#49b976" data-name="green"></button>
-          <button data-color="#397cda" data-name="blue"></button>
-          <i></i>
-
-          <button data-size="0" data-name="thin"></button>
-          <button data-size="1" data-name="medium"></button>
-          <button data-size="2" data-name="thick"></button>
+          <div id="colors" data-for="pen pencil highlighter shape text">
+            <button data-color="#262e3a" data-name="black"></button
+            ><button data-color="#db464c" data-name="red"></button
+            ><button data-color="#f0a829" data-name="orange"></button
+            ><button data-color="#49b976" data-name="green"></button
+            ><button data-color="#397cda" data-name="blue"></button
+            ><button data-color="#9359cb" data-name="purple"></button
+            ><button data-color="#ec78ad" data-name="pink"></button
+            ><button data-color="#ffffff" data-name="white"></button
+            ><input type="color" id="color" data-name="ownColor" />
+          </div>
+          <div id="sizes" data-for="pen pencil highlighter shape text part">
+            <button data-size="0" data-name="thin"></button
+            ><button data-size="1" data-name="medium"></button
+            ><button data-size="2" data-name="thick"></button>
+            <input type="range" id="width" step="0.5" data-name="width" />
+          </div>
+          <button
+            data-kind="dashed"
+            id="dashed"
+            data-name="dashed"
+            aria-keyshortcuts="D"
+            data-for="pen pencil shape"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12h4M10 12h4M17 12h4" />
+            </svg>
+          </button>
         </div>
+        <div id="ring" hidden></div>
         <div id="scroll" role="region" tabindex="0" data-name="scroll">
           <p id="hint"></p>
           <div id="pages"></div>

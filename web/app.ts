@@ -275,7 +275,7 @@ function receive(data: any) {
   else if (data.cover) covers.show(data.cover);
   else if (data.picked) pages.picked(data.picked);
   else if ("deleted" in data) manage.showDeleted(data.deleted);
-  else if (data.bytes || data.bare || data.error) {
+  else if (data.bytes || data.bare || data.same || data.error) {
     pages.display(data);
     if (data.error) look(); // perhaps there is a newer version of the page
   }
@@ -384,11 +384,14 @@ addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey) {
     if (letter === "Z") to = el(e.shiftKey ? "redo" : "undo");
     else if (letter === "Y") to = el("redo");
-  } else if (/^[A-Z]$/.test(letter) && !from.closest("header, aside"))
+  } else if (from.closest("header, aside")) return;
+  else if (letter === "[" || letter === "]")
+    pages.input.resize(letter === "]" ? 1 : -1);
+  else if (/^[A-Z]$/.test(letter))
     to = document.querySelector(`[aria-keyshortcuts=${letter}]`);
-  if (!to) return;
+  if (!to || to.closest("#ink[hidden], #ink [hidden]")) return;
   e.preventDefault();
-  if (to.ariaPressed !== "true") to.click();
+  if (to.ariaPressed !== "true" || !to.matches("[data-tool]")) to.click();
 });
 // A shortcut for the mouse. The menu beside it does the same.
 el("note-title").onclick = () => {
