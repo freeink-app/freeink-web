@@ -60,7 +60,7 @@ try {
     );
 
   await tool("shape");
-  await page.selectOption("#shape-kind", "rect");
+  await page.click("[data-shape=rect]");
   await drag([100, 100], [250, 200]);
   await saved();
   assert.ok(await inked(90, 140, 20, 20));

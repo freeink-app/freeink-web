@@ -74,6 +74,27 @@ button {
 button:hover {
   background: var(--hover);
 }
+button,
+[popover],
+dialog {
+  transition:
+    background 0.12s,
+    box-shadow 0.15s,
+    opacity 0.15s,
+    transform 0.15s;
+}
+@starting-style {
+  [popover]:popover-open,
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
 button:disabled {
   opacity: 0.5;
   cursor: default;
@@ -140,8 +161,6 @@ header {
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
 }
 
 .logo {
@@ -277,7 +296,6 @@ body:not(:has(main:not([hidden], .visiting))) #sidebar {
 /* Signing in: nothing but the form, so the bar above it steps back. */
 body:has(:is(#login, #visit):not([hidden])) header {
   background: none;
-  border-color: transparent;
 }
 body:has(:is(#login, #visit):not([hidden])) header :is(.logo, strong) {
   display: none;
@@ -356,7 +374,8 @@ a {
 
 main {
   display: grid;
-  grid-template: 100% / 264px minmax(0, 1fr);
+  grid-template: 100% / 276px minmax(0, 1fr);
+  transition: grid-template-columns 0.2s;
   flex: 1;
   min-height: 0;
 }
@@ -376,7 +395,6 @@ aside {
   gap: 8px;
   padding: 16px;
   background: var(--panel);
-  border-right: 1px solid var(--line);
   overflow: auto;
 }
 aside > * {
@@ -471,8 +489,9 @@ section {
   background: var(--selected);
   color: var(--accent);
 }
+/* Beside the page if there is room, and else behind the button with the color. */
 #ink {
-  align-items: center;
+  gap: 2px;
 }
 #ink:popover-open {
   display: flex;
@@ -481,13 +500,22 @@ section {
   left: 0;
   right: 0;
   width: fit-content;
-  max-width: calc(100% - 16px);
+  max-width: min(330px, calc(100% - 16px));
   margin: 0 auto;
 }
-#ink:popover-open #shape-kind {
-  order: -1;
-  width: 100%;
-  margin: 0 0 4px;
+#shapes {
+  display: flex;
+  flex: 1 0 100%;
+  justify-content: center;
+  gap: 2px;
+}
+#tools[hidden] ~ #ink {
+  display: none !important;
+}
+#shapes:not([hidden]) {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
 }
 #ink-open {
   flex-direction: row !important;
@@ -503,21 +531,54 @@ section {
   width: 14px;
   color: var(--text);
 }
-/* All in one row, or the page would jump when a tool is chosen. */
-@container (min-width: 1000px) {
+@container (min-width: 680px) {
+  /* Over the pages, which begin below it but scroll behind it. */
+  #tools {
+    position: absolute;
+    z-index: 1;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 4px 16px #17273826;
+  }
+  #tools:not([hidden]) ~ #scroll {
+    padding-top: 72px;
+  }
+  article {
+    scroll-margin-top: 84px;
+  }
+}
+@container (min-width: 960px) {
   #ink-open {
     display: none;
   }
   #ink {
-    position: static;
+    position: absolute;
+    z-index: 1;
+    top: 84px;
+    left: 12px;
     display: flex;
+    flex-direction: column;
+    align-items: center;
     width: auto;
-    margin: 0 0 0 4px;
-    padding: 0 0 0 8px;
-    border: 0;
-    border-left: 1px solid var(--line);
-    border-radius: 0;
-    box-shadow: none;
+    max-height: calc(100dvh - 160px);
+    padding: 6px;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px #17273826;
+  }
+  #shapes {
+    flex: none;
+    flex-direction: column;
+  }
+  #ink > i {
+    width: 24px;
+    height: 1px;
+    margin: 6px 0;
+    background: var(--line);
   }
 }
 @container (max-width: 679px) {
@@ -544,19 +605,23 @@ section {
     padding: 5px 0;
   }
 }
-#shape-kind {
-  width: 136px;
-  margin-right: 4px;
-}
 #ink i {
   width: 12px;
 }
 #ink button {
+  justify-content: center;
   width: 36px;
   padding: 0;
   background: none;
 }
-#ink button::before {
+#ink button:hover {
+  background: var(--hover);
+}
+#ink [data-shape][aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--accent);
+}
+#ink button:where(:not([data-shape]))::before {
   content: "";
   width: 22px;
   height: 22px;
@@ -566,7 +631,7 @@ section {
 #ink [data-color]::before {
   border: 1px solid var(--line);
 }
-#ink [aria-pressed="true"]::before {
+#ink :not([data-shape])[aria-pressed="true"]::before {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -600,6 +665,7 @@ section {
 
 #scroll {
   overflow: auto;
+  touch-action: pan-x pan-y;
   flex: 1;
   /* So that the bar never hides the end of the last page. */
   padding-bottom: 56px;
@@ -618,6 +684,14 @@ section {
   padding: 0 16px;
   margin: auto;
   box-sizing: content-box;
+}
+#pages {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#pages.held {
+  cursor: grabbing;
 }
 article {
   position: relative;
@@ -649,13 +723,13 @@ canvas {
   display: block;
 }
 .drawing canvas {
-  touch-action: pinch-zoom;
+  touch-action: none;
   cursor: crosshair;
   user-select: none;
   -webkit-user-select: none;
 }
 .drawing.fingers-scroll canvas {
-  touch-action: auto;
+  touch-action: pan-x pan-y;
 }
 .layer {
   position: absolute;
@@ -872,17 +946,21 @@ dialog h2 {
 }
 /* One thing at a time, so that the page gets the whole width of an upright tablet. */
 @media (min-width: 901px) {
-  #back {
-    display: none;
+  aside {
+    margin: 0 0 12px 12px;
+    border-radius: 14px;
+    transition:
+      margin 0.2s,
+      visibility 0.2s;
   }
   main.alone.open {
-    display: block;
+    grid-template-columns: 0 minmax(0, 1fr);
   }
+  /* It slides out as it is, without its text wrapping anew. */
   main.alone.open aside {
-    display: none;
-  }
-  main.alone.open section {
-    height: 100%;
+    visibility: hidden;
+    width: 264px;
+    margin-left: -276px;
   }
 }
 @media (max-width: 900px) {
@@ -896,11 +974,63 @@ dialog h2 {
   aside {
     height: 100%;
   }
-  main.open aside,
-  main:not(.open) section,
-  body:not(:has(main.open:not([hidden]))) :is(#back, #note-title, #note-open),
-  body:has(main.open:not([hidden])) :is(.logo, strong) {
+  main.open aside {
     display: none;
+  }
+}
+/* All notes, until one is open. */
+main:not(.open) {
+  display: block;
+}
+main:not(.open) aside {
+  height: 100%;
+  margin: 0;
+  background: none;
+}
+main:not(.open) section,
+body:not(:has(main.open:not([hidden]))) :is(#back, #note-title, #note-open),
+body:not(:has(main.open:not([hidden], .visiting))) #sidebar,
+body:has(main.open:not([hidden])) :is(.logo, strong) {
+  display: none;
+}
+@media (min-width: 601px) {
+  main:not(.open) aside {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto;
+    gap: 12px;
+    max-width: 1120px;
+    margin: auto;
+  }
+  main:not(.open) nav {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 14px;
+    align-content: start;
+    height: 100%;
+  }
+  main:not(.open) :is(#links-open, #trash-open) {
+    justify-self: start;
+    margin: 0;
+  }
+  /* A sheet of paper with the name below. */
+  main:not(.open) nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    min-height: 148px;
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background:
+      linear-gradient(var(--panel), var(--panel)) bottom / 100% 66px no-repeat,
+      repeating-linear-gradient(var(--panel) 0 15px, var(--line) 15px 16px);
+    box-shadow: 0 1px 4px #17273820;
+  }
+  main:not(.open) nav button:hover {
+    box-shadow: 0 6px 18px #17273833;
+    transform: translateY(-2px);
   }
 }
 @media (max-width: 600px) {
@@ -935,7 +1065,7 @@ dialog h2 {
   footer {
     right: 8px;
   }
-  output,
+  #fit,
   strong,
   body:has(main.visiting:not([hidden])) :is(#language, #theme) {
     display: none;

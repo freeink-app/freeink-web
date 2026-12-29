@@ -261,7 +261,7 @@ try {
   await says("message", "offline");
   await page.click("#retry");
   await says("status", "noteRemoved");
-  await says("hint", "pick");
+  await page.waitForSelector("section", { state: "hidden" });
   assert.ok(await page.isHidden("#note-open"));
   assert.equal(await page.locator("nav button >> text=Vật lý").count(), 0);
   assert.ok(!(await tell("titles")).includes("Vật lý"));

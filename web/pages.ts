@@ -61,12 +61,15 @@ export function write(
     input.finish();
     file.click();
   };
-  file.onchange = async () => {
-    const [chosen] = file.files!,
-      card = here(),
-      note = selected;
+  file.onchange = () => {
+    const [chosen] = file.files!;
     file.value = "";
-    if (!chosen || !card) return;
+    insert(chosen);
+  };
+  const insert = async (chosen?: File) => {
+    const card = here(),
+      note = selected;
+    if (!chosen || !card || !enabled()) return;
     const box = view.getBoundingClientRect(),
       top = card.getBoundingClientRect().top,
       height = Number(drawn(card)?.dataset.height ?? 1056),
@@ -88,6 +91,21 @@ export function write(
     finished(card, JSON.stringify(item));
     input.select();
   };
+  // A picture can also be pasted, or dropped on the page.
+  const filesOf = (data: DataTransfer | null) => Array.from(data?.files ?? []);
+  addEventListener("paste", (e) => {
+    const from = e.target as Element;
+    if (from.closest("input, textarea, dialog")) return;
+    insert(filesOf(e.clipboardData).find((f) => f.type.startsWith("image/")));
+  });
+  // Anywhere else the browser would leave this page to show the file.
+  for (const type of ["dragover", "drop"] as const)
+    addEventListener(type, (e) => {
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      if (type === "drop" && !document.querySelector("dialog[open]"))
+        insert(filesOf(e.dataTransfer)[0]);
+    });
 }
 
 function describe(card: HTMLElement) {
@@ -151,7 +169,11 @@ export function openNote(n: Note) {
   view.scrollTo(0, 0);
   arrange();
   resize();
+  view.scrollTo(0, 0);
   view.focus({ preventScroll: true });
+  document
+    .querySelector("nav [aria-current]")
+    ?.scrollIntoView({ block: "nearest" });
 }
 export const pageAt = (number: number) => cards()[number - 1]?.scrollIntoView();
 export function showPage(page: string) {
@@ -170,7 +192,6 @@ export function here() {
 export function closeNote() {
   select();
   closeNotes();
-  label(el("hint"), "pick");
   el("search").focus();
 }
 export function closeNotes() {
@@ -198,19 +219,40 @@ export function repaint(p: Place) {
   request();
 }
 
-function resize() {
-  if (!selected || !view.clientWidth || paused) return;
+// What is at this point of the window, or in the middle, stays there. The old pictures grow and
+// shrink with the pages until the new ones are there.
+let redraw = 0;
+function resize(x?: number, y?: number) {
+  if (!selected || !view.clientWidth) return;
   input.finish();
-  const ratio = view.scrollTop / Math.max(1, view.scrollHeight);
+  const box = view.getBoundingClientRect();
+  x ??= box.left + box.width / 2;
+  y ??= box.top + box.height / 2;
+  const all = cards(),
+    card = all.find((c) => c.getBoundingClientRect().bottom > y) ?? all.at(-1),
+    before = card?.getBoundingClientRect();
   const width = Math.min(816, view.clientWidth - 32) * zoom;
   pages.style.width = Math.round(width) + "px";
   document.querySelector("output")!.textContent = Math.round(zoom * 100) + "%";
-  for (const card of cards()) {
-    drawn(card)?.remove();
-    card.removeAttribute("data-ready");
+  if (card && before?.width) {
+    const now = card.getBoundingClientRect(),
+      by = now.width / before.width;
+    view.scrollLeft += now.left + (x - before.left) * by - x;
+    view.scrollTop += now.top + (y - before.top) * by - y;
   }
-  view.scrollTop = ratio * view.scrollHeight;
-  request();
+  clearTimeout(redraw);
+  redraw = setTimeout(() => {
+    for (const card of cards())
+      if (Number(card.dataset.width) !== card.clientWidth)
+        card.removeAttribute("data-ready");
+    request();
+  }, 120);
+}
+function zoomTo(value: number, x?: number, y?: number) {
+  const next = Math.min(4, Math.max(0.5, value));
+  if (next === zoom || input.busy()) return;
+  zoom = next;
+  resize(x, y);
 }
 export function request() {
   if (!frame) frame = requestAnimationFrame(load);
@@ -296,14 +338,76 @@ export function display(data: Page) {
   request();
 }
 
-el("less").onclick = () => {
-  zoom = Math.max(0.5, zoom - 0.25);
-  resize();
-};
-el("more").onclick = () => {
-  zoom = Math.min(4, zoom + 0.25);
-  resize();
-};
+el("less").onclick = () => zoomTo(Math.ceil(zoom * 4 - 1.01) / 4);
+el("more").onclick = () => zoomTo(Math.floor(zoom * 4 + 1.01) / 4);
+el("fit").onclick = () => zoomTo(1);
+// Ctrl and the wheel, which is also what two fingers on a touchpad send.
+view.addEventListener(
+  "wheel",
+  (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const by = Math.min(20, Math.max(-20, e.deltaY));
+    zoomTo(zoom * Math.exp(-by / 100), e.clientX, e.clientY);
+  },
+  { passive: false },
+);
+// Safari on a Mac has events of its own for that.
+if (!navigator.maxTouchPoints) {
+  let first = 1;
+  for (const type of ["gesturestart", "gesturechange"])
+    view.addEventListener(type, (e) => {
+      const { scale, clientX, clientY } = e as MouseEvent & { scale: number };
+      e.preventDefault();
+      if (type === "gesturestart") first = zoom;
+      else zoomTo(first * scale, clientX, clientY);
+    });
+}
+// Two fingers move and zoom the pages, with every tool. The browser would zoom the tools, too.
+let fingers: { x: number; y: number; apart: number } | undefined;
+const both = ({ touches: [a, b] }: TouchEvent) => ({
+  x: (a.clientX + b.clientX) / 2,
+  y: (a.clientY + b.clientY) / 2,
+  apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+});
+for (const type of ["touchstart", "touchend", "touchcancel"] as const)
+  view.addEventListener(
+    type,
+    (e) => {
+      fingers = e.touches.length === 2 ? both(e) : undefined;
+    },
+    { passive: true },
+  );
+view.addEventListener(
+  "touchmove",
+  (e) => {
+    if (!fingers || e.touches.length !== 2 || input.busy()) return;
+    const now = both(e);
+    if (e.cancelable) {
+      e.preventDefault();
+      view.scrollBy(fingers.x - now.x, fingers.y - now.y);
+    }
+    zoomTo((zoom * now.apart) / Math.max(1, fingers.apart), now.x, now.y);
+    fingers = now;
+  },
+  { passive: false },
+);
+// Without a tool, the mouse takes hold of the page.
+pages.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "mouse" || e.button) return;
+  if (pages.classList.contains("drawing")) return;
+  let { clientX: x, clientY: y } = e;
+  pages.setPointerCapture(e.pointerId);
+  pages.classList.add("held");
+  pages.onpointermove = (e) => {
+    view.scrollBy(x - e.clientX, y - e.clientY);
+    ({ clientX: x, clientY: y } = e);
+  };
+  pages.onlostpointercapture = () => {
+    pages.onpointermove = pages.onlostpointercapture = null;
+    pages.classList.remove("held");
+  };
+});
 view.onscroll = request;
 let previousWidth = 0;
 new ResizeObserver(() => {

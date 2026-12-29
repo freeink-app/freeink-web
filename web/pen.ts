@@ -33,9 +33,9 @@ export function pen(
   commit: (card: HTMLElement, command?: string) => void,
   pick: Parameters<typeof objects>[1],
 ) {
-  const things = objects(commit, pick),
-    shape = document.getElementById("shape-kind") as HTMLSelectElement;
+  const things = objects(commit, pick);
   let tool = "",
+    shape = "line",
     ready = false,
     // Once there is a pen, fingers and palms never draw.
     hasPen = false,
@@ -56,7 +56,9 @@ export function pen(
     const opener = document.getElementById("ink-open") as HTMLButtonElement;
     opener.disabled = !ink;
     opener.style.color = ink?.color ?? "";
-    shape.hidden = tool !== "shape";
+    document.getElementById("shapes")!.hidden = tool !== "shape";
+    for (const b of all("[data-shape]"))
+      b.setAttribute("aria-pressed", String(b.dataset.shape === shape));
     for (const b of all("[data-color]"))
       b.setAttribute("aria-pressed", String(b.dataset.color === ink?.color));
     for (const b of all("[data-size]"))
@@ -92,10 +94,11 @@ export function pen(
       if (tool === "shape" && document.getElementById("ink-open")!.offsetWidth)
         document.getElementById("ink")!.showPopover();
     };
-  for (const b of all("[data-color], [data-size]"))
+  for (const b of all("[data-shape], [data-color], [data-size]"))
     b.onclick = () => {
       if (!isInk(tool)) return;
-      if (b.dataset.color) inks[tool].color = b.dataset.color;
+      if (b.dataset.shape) shape = b.dataset.shape;
+      else if (b.dataset.color) inks[tool].color = b.dataset.color;
       else inks[tool].size = Number(b.dataset.size);
       show();
     };
@@ -135,7 +138,7 @@ export function pen(
         tool,
         e,
         canvas,
-        { color: look.color, width, shape: shape.value },
+        { color: look.color, width, shape },
         () => {
           if (isPen) {
             quietUntil = performance.now() + 500;

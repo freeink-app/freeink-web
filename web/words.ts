@@ -290,10 +290,6 @@ export const words = {
   onePage: ["page", "trang"],
   manyPages: ["pages", "trang"],
   other: ["other version", "bản khác"],
-  pick: [
-    "Choose a note from the list, or make a new one.",
-    "Chọn một ghi chú trong danh sách, hoặc tạo ghi chú mới.",
-  ],
   word: [
     "This is a Word note. Open it in FreeInk on your computer.",
     "Đây là ghi chú Word. Hãy mở trong FreeInk trên máy tính.",
