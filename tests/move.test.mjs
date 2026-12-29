@@ -88,13 +88,14 @@ test("the pages follow the mouse and the fingers", async (t) => {
       const blob = await canvas.convertToBlob();
       data.items.add(new File([blob], "a.png", { type: "image/png" }));
       const options = { bubbles: true, cancelable: true };
-      document
-        .getElementById("scroll")
-        .dispatchEvent(
-          type === "paste"
-            ? new ClipboardEvent(type, { ...options, clipboardData: data })
-            : new DragEvent(type, { ...options, dataTransfer: data }),
-        );
+      const event =
+        type === "paste"
+          ? new ClipboardEvent(type, options)
+          : new DragEvent(type, { ...options, dataTransfer: data });
+      // Firefox leaves the files out of a paste that a script makes.
+      if (type === "paste")
+        Object.defineProperty(event, "clipboardData", { value: data });
+      document.getElementById("scroll").dispatchEvent(event);
     }, type);
     await page.waitForSelector("#select[aria-pressed=true]");
     await page.waitForSelector("#message[data-t=saved]");
