@@ -39,7 +39,13 @@ pub struct Reader {
 use freeink_sync::{Error, content::put_pictures, crypto::PIECE, files::FileRef, wire::Digest};
 use serde_json::json;
 
+// Use the same bound on upload so a saved revision remains readable here.
+const MAX_BODY_OBJECTS: usize = (16 * 1024 * 1024usize).div_ceil(PIECE);
+
 fn read(api: &mut Api<Net>, key: &Key, r: &Revision) -> Result<Part, Error> {
+    if r.body.is_empty() || r.body.len() > MAX_BODY_OBJECTS {
+        return Err(Error::Damaged("page size"));
+    }
     let objects = r
         .body
         .iter()
@@ -94,6 +100,16 @@ impl Reader {
             pdf: None,
         })
     }
+    // Keep the draft and exact pending revision IDs across session expiry.
+    pub fn renew(&mut self, user: &str, password: &str) -> Result<(), JsError> {
+        let mut fresh = Self::new(user, password)?;
+        if self.key != fresh.key {
+            let _ = fresh.logout();
+            return Err(JsError::new("Account changed"));
+        }
+        self.api = fresh.api;
+        Ok(())
+    }
     pub fn logout(&mut self) -> Result<(), JsError> {
         let session = self
             .api
@@ -116,6 +132,9 @@ impl Reader {
                 return Err(JsError::new("Changed"));
             }
             for r in changes.parts {
+                if self.revisions.len() >= 100_000 {
+                    return Err(JsError::new("Library too large"));
+                }
                 self.revisions.insert((r.note, r.part), r);
             }
             if !changes.more {
@@ -165,11 +184,13 @@ impl Reader {
         } else {
             self.original(index, page)?
         };
+        let mut left = 32 * 1024 * 1024u64;
         put_pictures(&mut part.doc, |id| {
-            file(
-                &mut self.api,
-                part.files.get(id).ok_or(Error::Damaged("picture"))?,
-            )
+            let picture = part.files.get(id).ok_or(Error::Damaged("picture"))?;
+            left = left
+                .checked_sub(picture.size)
+                .ok_or(Error::Damaged("picture size"))?;
+            file(&mut self.api, picture)
         })?;
         self.pdf = if part.doc["pdf"].is_null() {
             None

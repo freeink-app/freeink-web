@@ -21,11 +21,13 @@ Object.assign(globalThis, {
       throw error;
     }
     statusCode = xhr.status;
+    if (token && statusCode === 401) postMessage({ expired: true });
     return new Uint8Array(xhr.response);
   },
   responseStatus: () => statusCode,
 });
 
+let username = "";
 let reader: Reader | undefined;
 let decoder: Worker | undefined;
 let current: string | undefined;
@@ -55,7 +57,8 @@ onmessage = async ({ data }) => {
   if (!reader) {
     try {
       await init();
-      reader = new Reader(data.user, data.password);
+      username = data.user;
+      reader = new Reader(username, data.password);
       data.password = "";
       postMessage({ notes: JSON.parse(reader.list()) });
     } catch {
@@ -66,6 +69,18 @@ onmessage = async ({ data }) => {
         /* The session may already be unavailable. */
       }
       postMessage({ error });
+    }
+    return;
+  }
+  if (data.renew) {
+    try {
+      if (data.user !== username) throw Error();
+      reader.renew(username, data.password);
+      postMessage({ renewed: true });
+    } catch {
+      postMessage({ renewed: false });
+    } finally {
+      data.password = "";
     }
     return;
   }

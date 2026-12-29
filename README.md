@@ -18,6 +18,8 @@ npm ci --ignore-scripts
 | `npm run build` | Build the native fixture server and both Wasm modules, then compile TypeScript into dist |
 | `npm test` | Build and run the browser test in a fresh Chrome profile |
 | `npm start` | Build and print a temporary loopback URL. Stop with Ctrl+C |
+| `npm run test:load` | Run ten disposable Chrome sessions for 30 minutes and verify all marks after login |
+| `npm run test:proxy` | Rehearse a local Apache upgrade and rollback with keyboard and throttled CPU checks |
 | `npm run lint` | Check Rust formatting, Clippy and web formatting |
 
 Wait for the printed address while the server seeds 200 notes. Open it on the same machine and sign in as `demo` with `made-up-password`. Filter by School and search for **Bài tập**. Scroll through its 200 pages, change zoom and try the PDF, Word and Unknown entries. Switch language and theme. Sign out before closing the tab to revoke the session. Restart to discard the test database.
@@ -29,6 +31,8 @@ Wait for **Saved** before leaving. One signed-in tab can write per origin and br
 For physical pen diagnostics use the stage-0 branch in a separate checkout. Repeat the same tests here, checking pressure, fast curves, palm rejection, side button, eraser and input lag.
 
 To repeat the extra browser checks, install Playwright's Firefox and WebKit with `PLAYWRIGHT_BROWSERS_PATH="$PWD/.work/browsers" node_modules/.bin/playwright-core install firefox webkit`, then run `PLAYWRIGHT_BROWSERS_PATH="$PWD/.work/browsers" npm test`.
+
+Use `EDGE=1 npm test` with installed Microsoft Edge instead of Chrome. See the [audit](docs/AUDIT.md) for measured results and remaining release gates, and the [administrator guide](docs/ADMIN.md) for Apache requirements and optional accessibility checks.
 
 ## Dependencies
 

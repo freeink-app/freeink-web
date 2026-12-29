@@ -13,8 +13,8 @@
       ><button id="theme"></button
       ><button id="logout" hidden data-t="exit"></button>
     </header>
-    <form autocomplete="off">
-      <h1>FreeInk Cloud</h1>
+    <form autocomplete="off" aria-labelledby="login-title">
+      <h1 id="login-title">FreeInk Cloud</h1>
       <p data-t="trust"></p>
       <label
         ><span data-t="user"></span
@@ -44,13 +44,14 @@
         <p id="count"></p>
         <nav></nav>
       </aside>
-      <section>
+      <section aria-labelledby="note-title">
         <div class="bar">
-          <button id="back" data-t="notes"></button><b></b
-          ><button id="less">−</button><output>100%</output
+          <button id="back" data-t="notes"></button>
+          <h1 id="note-title"></h1>
+          <button id="less">−</button><output>100%</output
           ><button id="more">+</button>
         </div>
-        <div class="bar" id="tools" hidden>
+        <div class="bar" id="tools" role="group" hidden>
           <button data-tool id="pen" data-t="pen"></button>
           <button data-tool id="highlighter" data-t="highlighter"></button>
           <button data-tool id="eraser" data-t="eraser"></button>
@@ -58,7 +59,7 @@
           <button id="redo" data-t="redo"></button>
           <button id="append" data-t="append"></button>
         </div>
-        <div id="scroll" tabindex="0">
+        <div id="scroll" role="region" tabindex="0">
           <p id="hint"></p>
           <div id="pages"></div>
         </div>

@@ -1,88 +1,5 @@
 import { pen } from "./pen.js";
-const words = {
-  pen: ["Pen", "Bút"],
-  highlighter: ["Highlighter", "Bút nhớ"],
-  eraser: ["Eraser", "Tẩy"],
-  undo: ["Undo", "Hoàn tác"],
-  redo: ["Redo", "Làm lại"],
-  create: ["+ New note", "+ Ghi chú mới"],
-  append: ["+ Page", "+ Trang"],
-  name: ["Note title", "Tên ghi chú"],
-  offline: [
-    "Cannot save. Writing paused. Keep this tab open or unsaved changes will be lost.",
-    "Không lưu được. Đã dừng viết. Đừng đóng thẻ, bạn sẽ mất phần chưa lưu.",
-  ],
-  retry: ["Retry", "Thử lại"],
-  readonly: [
-    "Read only. Close the other writing tab and sign in again to write.",
-    "Chỉ đọc. Đóng thẻ đang viết rồi đăng nhập lại để viết.",
-  ],
-  waiting: [
-    "Not saved yet. Keep this tab open.",
-    "Chưa lưu. Hãy giữ thẻ này mở.",
-  ],
-  saved: ["Saved", "Đã lưu"],
-  locked: [
-    "Signing out after saving. Keep this tab open.",
-    "Đang chờ lưu để đăng xuất. Đừng đóng thẻ.",
-  ],
-  merged: [
-    "Changes from another device were merged. Check this page.",
-    "Đã gộp thay đổi từ thiết bị khác. Hãy kiểm tra trang này.",
-  ],
-  copy: [
-    "The page changed elsewhere. Your version was saved in a separate note.",
-    "Trang đã thay đổi ở nơi khác. Bản của bạn đã lưu thành ghi chú riêng.",
-  ],
-
-  trust: [
-    "Only sign in on a computer you trust. Whoever runs or delivers this site could change the page to steal your password and read your notes.",
-    "Chỉ đăng nhập trên máy bạn tin cậy. Người vận hành hoặc phân phối trang này có thể sửa trang để lấy mật khẩu và đọc ghi chú của bạn.",
-  ],
-  user: ["Username", "Tên đăng nhập"],
-  password: ["Password", "Mật khẩu"],
-  enter: ["Sign in", "Đăng nhập"],
-  exit: ["Sign out", "Đăng xuất"],
-  login: [
-    "Could not sign in. Check your details and connection.",
-    "Không đăng nhập được. Kiểm tra thông tin và kết nối.",
-  ],
-  list: [
-    "Could not read all notes. Sign in again.",
-    "Không đọc được danh sách. Hãy đăng nhập lại.",
-  ],
-  wait: ["Loading…", "Đang tải…"],
-  notes: ["Notes", "Ghi chú"],
-  search: ["Search notes", "Tìm ghi chú"],
-  folders: ["All folders", "Mọi thư mục"],
-  none: ["No folder", "Không có thư mục"],
-  word: [
-    "This Word note opens in the desktop app",
-    "Hãy mở ghi chú Word này trên ứng dụng máy tính.",
-  ],
-  pick: [
-    "Choose a note. Use the desktop app for text, shapes, import, export or see earlier versions.",
-    "Chọn ghi chú. Dùng ứng dụng máy tính để sửa chữ, hình, nhập, xuất hoặc xem phiên bản cũ.",
-  ],
-  page: [
-    "Could not show this page. Check your connection or open it on desktop.",
-    "Không thể hiển thị trang này. Kiểm tra kết nối hoặc mở trên máy tính.",
-  ],
-  warning: [
-    "Some details may be missing. Check on desktop.",
-    "Có thể thiếu chi tiết. Hãy kiểm tra trên máy tính.",
-  ],
-  failed: [
-    "This page was cleared. Could not confirm sign-out. End the session on another device.",
-    "Đã xoá nội dung trang. Chưa xác nhận đăng xuất. Hãy kết thúc phiên trên thiết bị khác.",
-  ],
-  light: ["Light", "Sáng"],
-  dark: ["Dark", "Tối"],
-  less: ["Zoom out", "Thu nhỏ"],
-  more: ["Zoom in", "Phóng to"],
-  untitled: ["Untitled", "Chưa đặt tên"],
-};
-type Label = keyof typeof words;
+import { words, type Label } from "./words.js";
 type Note = {
   index: number;
   title: string;
@@ -94,7 +11,7 @@ const el = (id: string) => document.getElementById(id)!;
 const form = document.querySelector("form")!,
   main = document.querySelector("main")!,
   nav = document.querySelector("nav")!,
-  title = document.querySelector("b")!;
+  title = el("note-title");
 const search = el("search") as HTMLInputElement,
   folders = el("folders") as HTMLSelectElement;
 const pages = el("pages"),
@@ -127,6 +44,7 @@ const edits: Edit[] = [],
   history = new Map<string, number>();
 const key = (p: Place) => p.index + "/" + p.page;
 let writing = false,
+  expired = false,
   failed = false,
   locked = false,
   working = false,
@@ -155,18 +73,20 @@ function controls() {
     !allowed || pending() || (selected?.count ?? 0) >= 2000;
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]"))
     b.disabled = !allowed;
-  el("retry").hidden = !failed;
+  el("retry").hidden = !failed || expired;
 }
 function status(message?: Label) {
   label(
     el("message"),
-    failed || !navigator.onLine
-      ? "offline"
-      : locked
-        ? "locked"
-        : !writing
-          ? "readonly"
-          : (message ?? (pending() ? "waiting" : undefined)),
+    expired
+      ? "expired"
+      : failed || !navigator.onLine
+        ? "offline"
+        : locked
+          ? "locked"
+          : !writing
+            ? "readonly"
+            : (message ?? (pending() ? "waiting" : undefined)),
   );
   controls();
 }
@@ -224,7 +144,13 @@ function change(place: Place, command: string) {
   send();
 }
 const input = pen(pages, enabled, (card, command) =>
-  change({ index: selected!.index, page: Number(card.ariaLabel) - 1 }, command),
+  change(
+    {
+      index: selected!.index,
+      page: Number((card as HTMLElement).dataset.number) - 1,
+    },
+    command,
+  ),
 );
 function repaint(p: Place) {
   if (selected?.index !== p.index) return;
@@ -282,7 +208,7 @@ function saved(result: { note?: Note; merged: boolean; copy: boolean }) {
   send();
 }
 function retry() {
-  if (!worker || !failed || !navigator.onLine) return;
+  if (!worker || expired || !failed || !navigator.onLine) return;
   failed = false;
   status();
   send();
@@ -324,7 +250,18 @@ function translate() {
     .forEach((n) => label(n, n.dataset.t as Label));
   el("language").textContent = vi ? "English" : "Tiếng Việt";
   label(el("theme"), root.classList.contains("dark") ? "light" : "dark");
-  for (const key of ["less", "more", "folders", "search"] as const)
+  el("language").lang = vi ? "en" : "vi";
+  nav.ariaLabel = t("notes");
+  if (!selected) title.textContent = t("notes");
+  for (const card of pages.querySelectorAll("article")) describe(card);
+  for (const key of [
+    "less",
+    "more",
+    "folders",
+    "search",
+    "scroll",
+    "tools",
+  ] as const)
     el(key).ariaLabel = t(key);
   search.placeholder = t("search");
   const old = folders.value;
@@ -365,6 +302,11 @@ function listing() {
   }
   el("count").textContent = t("notes") + " · " + nav.childElementCount;
 }
+function describe(card: HTMLElement) {
+  card.ariaLabel = t("pageNumber") + " " + card.dataset.number;
+  const canvas = card.querySelector("canvas");
+  if (canvas) canvas.ariaLabel = t("graphics") + " " + canvas.textContent;
+}
 function openNote(n: Note) {
   input.finish();
   if (saving?.create !== undefined || failed) return;
@@ -378,10 +320,12 @@ function openNote(n: Note) {
   pages.replaceChildren();
   view.scrollTo(0, 0);
   label(el("hint"), n.word ? "word" : undefined);
+  view.focus({ preventScroll: true });
   if (n.word) return;
   for (let i = 0; i < n.count; i++) {
     const card = document.createElement("article");
-    card.ariaLabel = String(i + 1);
+    card.dataset.number = String(i + 1);
+    describe(card);
     card.append(document.createElement("span"));
     pages.append(card);
   }
@@ -453,6 +397,7 @@ function display(data: {
   bytes: Uint8Array<ArrayBuffer>;
   width: number;
   warning: boolean;
+  accessibleText: string;
   template: string;
   height: number;
   error?: string;
@@ -479,7 +424,10 @@ function display(data: {
           0,
           0,
         );
+      canvas.setAttribute("role", "img");
+      canvas.textContent = data.accessibleText;
       card.append(canvas);
+      describe(card);
     }
   }
   request();
@@ -508,7 +456,7 @@ function reset(error?: Label) {
   edits.length = 0;
   dirty.clear();
   saving = focus = undefined;
-  writing = working = failed = locked = false;
+  expired = writing = working = failed = locked = false;
   label(el("message"));
   el("retry").hidden = true;
   worker?.terminate();
@@ -518,6 +466,7 @@ function reset(error?: Label) {
   form.hidden = false;
   (el("enter") as HTMLButtonElement).disabled = false;
   label(el("status"), error);
+  el("user").focus();
 }
 function logout() {
   if (!worker || closing) return;
@@ -547,12 +496,51 @@ function activity() {
 }
 form.onsubmit = (e) => {
   e.preventDefault();
-  if (worker) return;
   const password = el("password") as HTMLInputElement;
-  worker = new Worker("./worker.js", { type: "module" });
+  const user = (el("user") as HTMLInputElement).value.trim();
+  if (worker) {
+    if (expired && !button("enter").disabled) {
+      button("enter").disabled = true;
+      worker.postMessage({ renew: true, user, password: password.value });
+      password.value = "";
+    }
+    return;
+  }
+  worker = new Worker(new URL("./worker.js", import.meta.url), {
+    type: "module",
+  });
   worker.onmessage = ({ data }) => {
     if (closing) {
       if ("ended" in data) reset(data.ended ? undefined : "failed");
+      return;
+    }
+    if (data.expired && form.hidden) {
+      failed = true;
+      input.finish();
+      if (!pending()) {
+        reset("login");
+        return;
+      }
+      expired = true;
+      main.hidden = el("logout").hidden = true;
+      form.hidden = button("enter").disabled = false;
+      label(el("status"));
+      status();
+      el("user").focus();
+      return;
+    }
+    if ("renewed" in data) {
+      button("enter").disabled = false;
+      if (!data.renewed) {
+        label(el("message"), "wrong");
+        el("password").focus();
+        return;
+      }
+      expired = false;
+      form.reset();
+      form.hidden = true;
+      main.hidden = el("logout").hidden = locked;
+      retry();
       return;
     }
     if (data.error === "login" || data.error === "list") {
@@ -577,7 +565,10 @@ form.onsubmit = (e) => {
       edits.shift();
       if (selected)
         for (const card of pages.querySelectorAll("[data-refresh]")) {
-          repaint({ index: selected.index, page: Number(card.ariaLabel) - 1 });
+          repaint({
+            index: selected.index,
+            page: Number((card as HTMLElement).dataset.number) - 1,
+          });
         }
       history.set(key(data), data.history);
       dirty.set(key(data), { index: data.index, page: data.page });
@@ -605,12 +596,13 @@ form.onsubmit = (e) => {
       );
       label(el("hint"), "pick");
       translate();
+      search.focus();
     } else display(data);
   };
   worker.onerror = () => (pending() ? stop() : reset("failed"));
   (el("enter") as HTMLButtonElement).disabled = true;
   worker.postMessage({
-    user: (el("user") as HTMLInputElement).value.trim(),
+    user,
     password: password.value,
   });
   form.reset();
@@ -631,6 +623,7 @@ el("theme").onclick = () => {
 el("back").onclick = () => {
   input.finish();
   main.classList.remove("open");
+  (nav.querySelector<HTMLButtonElement>("[aria-current]") ?? search).focus();
 };
 el("less").onclick = () => {
   zoom = Math.max(0.5, zoom - 0.25);

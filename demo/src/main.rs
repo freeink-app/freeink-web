@@ -139,8 +139,18 @@ fn seed(cloud: &Arc<Cloud>) {
                     {"left":0,"right":816,"top":456,"bottom":456,"at":456,"to":556,"room":true},
                     {"left":0,"right":816,"top":456,"bottom":956,"at":556,"to":1056}
                 ]}})
-            } else if n == 3 && i == 0 {
-                doc = json!({"items":[{"kind":"unknown"}],"template":"blank"})
+            } else if n == 3 {
+                let item = match i {
+                    1 => {
+                        json!({"kind":"image","src":"data:image/png;base64,YmFk","x":1,"y":1,"w":10,"h":10})
+                    }
+                    2 => json!({"kind":"stroke","points":[]}),
+                    3 => {
+                        json!({"kind":"image","src":"https://invalid.invalid/external","x":1,"y":1,"w":10,"h":10})
+                    }
+                    _ => json!({"kind":"unknown"}),
+                };
+                doc = json!({"items":[item],"template":"blank"})
             } else if n != 0 || i > 0 {
                 let paper = [
                     "blank",
@@ -279,6 +289,7 @@ async fn main() {
         "NotoSans-LICENSE",
         "app.js",
         "pen.js",
+        "words.js",
         "worker.js",
         "render.js",
         "ink.js",

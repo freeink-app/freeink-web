@@ -26,7 +26,7 @@ try {
   for (const engine of engines.reverse()) {
     const browser = await engine.launch(
       engine === chromium && !process.env.GITHUB_ACTIONS
-        ? { channel: "chrome" }
+        ? { channel: process.env.EDGE ? "msedge" : "chrome" }
         : {},
     );
     try {
@@ -158,6 +158,12 @@ try {
       await page.waitForSelector("article:first-child[data-ready]");
       assert.equal(await first.count(), 0);
       assert.ok(await page.locator("article:first-child span").textContent());
+      for (const i of [2, 3, 4]) {
+        const card = page.locator("article:nth-child(" + i + ")");
+        await card.evaluate((c) => c.scrollIntoView());
+        await card.locator("span[data-t=page]").waitFor();
+        assert.equal(await card.locator("canvas").count(), 0);
+      }
       await note("Word");
       assert.match(await page.textContent("#hint"), /Word/);
       const pdf = performance.now();

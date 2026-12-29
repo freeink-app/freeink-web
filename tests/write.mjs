@@ -180,6 +180,27 @@ export async function writing(page, url, desktop) {
   await other.click("#logout");
   await other.waitForSelector("form");
   await other.close();
+  await page.route(
+    "**/v1/push",
+    (route) =>
+      route.fulfill({
+        status: 401,
+        json: { error: "sign_in", message: "Expired" },
+      }),
+    { times: 1 },
+  );
+  await stroke(page, 310);
+  await page.waitForSelector("#message[data-t=expired]");
+  assert.ok(await page.isHidden("main"));
+  await page.fill("#user", "someone-else");
+  await page.fill("#password", "wrong");
+  await page.click("#enter");
+  await page.waitForSelector("#message[data-t=wrong]");
+  await page.fill("#user", "demo");
+  await page.fill("#password", "made-up-password");
+  await page.click("#enter");
+  await done();
+  assert.equal(await page.inputValue("#password"), "");
   await stroke(page, 280);
   await context.setOffline(true);
   await page.waitForSelector("#retry");
@@ -193,6 +214,7 @@ export async function writing(page, url, desktop) {
   await page.waitForSelector(canvas);
   assert.equal(await page.locator("article").count(), 2);
   assert.ok((await width(480, 230)) > 0 && (await width(480, 280)) > 0);
+  assert.ok((await width(480, 310)) > 0);
   await tool("pen");
   await stroke(page, 350);
   await note(page, "Bài tập");

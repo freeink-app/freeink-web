@@ -120,7 +120,11 @@ impl Reader {
     fn upload(&mut self, note: Uuid, part: Uuid, doc: &Part) -> Result<PushPart, Error> {
         let rev = Uuid::new_v4();
         let mut body = vec![];
-        for bytes in doc.seal(&self.key.of_note(note), note, part, rev) {
+        let sealed = doc.seal(&self.key.of_note(note), note, part, rev);
+        if sealed.len() > MAX_BODY_OBJECTS {
+            return Err(Error::Damaged("page size"));
+        }
+        for bytes in sealed {
             body.push(Hash::of(&bytes));
             self.api.put(bytes)?;
         }
