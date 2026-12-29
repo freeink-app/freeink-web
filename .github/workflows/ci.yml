@@ -1,5 +1,9 @@
 name: FreeInk Web
-on: pull_request
+on:
+  pull_request:
+  # Pull requests can use only their own cache and that of main.
+  push:
+    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -25,6 +29,8 @@ jobs:
           mkdir -p .work/tools/bin
           tar -xzf cli.tar.gz -C .work/tools/bin --strip-components=1 "$archive/wasm-bindgen"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run lint
       - run: node_modules/.bin/playwright-core install chromium --only-shell
