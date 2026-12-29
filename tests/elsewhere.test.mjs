@@ -28,7 +28,9 @@ try {
     assert.ok(await ink(y), "ink at " + y);
   };
   const line = async (y, between) => {
-    // Not of the canvas: a new picture may just take its place.
+    // Only a page with a picture takes ink. A new picture may just take the place of the old one,
+    // so this measures the page.
+    await page.waitForSelector(canvas);
     const box = await page.locator("article:first-child").boundingBox();
     const at = (x) => [box.x + x, box.y + y];
     await page.mouse.move(...at(100));
@@ -48,6 +50,8 @@ try {
     await page.click("#create:enabled");
     await page.fill("#name", name);
     await page.click("#ask .primary");
+    // Until then it is still the canvas of the note before.
+    await page.waitForSelector(`#note-title >> text="${name}"`);
     await page.waitForSelector(canvas);
     await page.waitForSelector("#append:enabled");
   };
@@ -195,7 +199,10 @@ try {
   await write(320);
   await says("message", "saved");
   const restored = await tell("read Backup");
-  assert.equal(restored.pages[0].items.length, 3);
+  assert.deepEqual(
+    restored.pages[0].items.map((item) => Math.round(item.points[0].y)),
+    [200, 260, 320],
+  );
 
   assert.deepEqual(problems, []);
 } finally {

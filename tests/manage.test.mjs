@@ -32,7 +32,9 @@ try {
     if ((await page.getAttribute("#pen", "aria-pressed")) !== "true")
       await page.click("#pen");
     await page.waitForSelector("#pen[aria-pressed=true]");
-    // Not of the canvas: a new picture may just take its place.
+    // Only a page with a picture takes ink. A new picture may just take the place of the old one,
+    // so this measures the page.
+    await page.waitForSelector(sheet + " canvas");
     const box = await page.locator(sheet).boundingBox();
     await page.mouse.move(box.x + 100, box.y + y);
     await page.mouse.down();
