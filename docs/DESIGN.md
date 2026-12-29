@@ -233,8 +233,11 @@ Approved 2026-12-29: open a share link and look at the note, without an account.
 The page gets the room, and it never moves when a tool is chosen.
 
 - **Top bar.** The note, undo and redo, and one menu for language, colors and signing out. Without notes on the screen these few buttons stand in the bar itself, by CSS alone.
-- **Tools.** Always one row. The colors stand beside them from 1000 px, and are behind the button with the current color below that. The names are there from 680 px. *View* is no tool: it scrolls and never draws.
+- **All notes.** Without an open note, the notes fill the window as sheets of paper. With one, they are a list beside it, which can be hidden.
+- **Tools.** One row that floats over the pages, with names from 680 px. The colors stand to the left of the page from 960 px, and are behind the button with the current color below that. *View* is no tool: it never draws, and the mouse takes hold of the page.
+- **Zoom.** Ctrl and the wheel, two fingers, or the buttons. What is under the pointer stays there, and the old picture is scaled until the new one is drawn. Two fingers also work while one finger draws. The browser does not zoom the pages itself, because it would zoom the tools, too.
+- **Pictures** can also be pasted or dropped.
 - **Page bar.** Over the lower right corner, as on the desktop. The page number leads to any page.
 - **Keys.** Those of the desktop: V, P, H, E, L, S, T, and undo and redo. Single letters count only where the page and the tools are, so they do not disturb the list or a field.
 
-`tests/layout.test.mjs` checks this from 320 to 1280 px.
+`tests/layout.test.mjs` checks this from 320 to 1280 px, `tests/move.test.mjs` the zoom and the gestures.

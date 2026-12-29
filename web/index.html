@@ -227,24 +227,41 @@
               <path d="m8 10 4 4 4-4" />
             </svg>
           </button>
-          <div id="ink" role="group" data-name="ink" popover hidden>
-            <button data-color="#262e3a" data-name="black"></button>
-            <button data-color="#db464c" data-name="red"></button>
-            <button data-color="#f0a829" data-name="orange"></button>
-            <button data-color="#49b976" data-name="green"></button>
-            <button data-color="#397cda" data-name="blue"></button>
-            <i></i>
-            <select id="shape-kind" data-name="shapes" hidden>
-              <option value="line" data-t="line"></option>
-              <option value="arrow" data-t="arrow"></option>
-              <option value="rect" data-t="rect"></option>
-              <option value="ellipse" data-t="ellipse"></option>
-              <option value="triangle" data-t="triangle"></option>
-            </select>
-            <button data-size="0" data-name="thin"></button>
-            <button data-size="1" data-name="medium"></button>
-            <button data-size="2" data-name="thick"></button>
+        </div>
+        <div id="ink" role="group" data-name="ink" popover hidden>
+          <div id="shapes" role="group" data-name="shapes">
+            <button data-shape="line" data-name="line">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 19 19 5" />
+              </svg></button
+            ><button data-shape="arrow" data-name="arrow">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 19 19 5M10 5h9v9" />
+              </svg></button
+            ><button data-shape="rect" data-name="rect">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6h16v12H4z" />
+              </svg></button
+            ><button data-shape="ellipse" data-name="ellipse">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12a9 6 0 1 0 18 0 9 6 0 1 0-18 0" />
+              </svg></button
+            ><button data-shape="triangle" data-name="triangle">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5 21 19H3z" />
+              </svg>
+            </button>
           </div>
+          <button data-color="#262e3a" data-name="black"></button>
+          <button data-color="#db464c" data-name="red"></button>
+          <button data-color="#f0a829" data-name="orange"></button>
+          <button data-color="#49b976" data-name="green"></button>
+          <button data-color="#397cda" data-name="blue"></button>
+          <i></i>
+
+          <button data-size="0" data-name="thin"></button>
+          <button data-size="1" data-name="medium"></button>
+          <button data-size="2" data-name="thick"></button>
         </div>
         <div id="scroll" role="region" tabindex="0" data-name="scroll">
           <p id="hint"></p>
@@ -272,7 +289,7 @@
               <path d="M5 12h14" />
             </svg>
           </button>
-          <output>100%</output>
+          <button id="fit"><output>100%</output></button>
           <button id="more" data-name="more">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />

@@ -247,7 +247,6 @@ function begin(notes: list.Note[]) {
     pages.openNote(list.notes[0]);
     return;
   }
-  label(el("hint"), "pick");
   if (notes.some((n) => n.unreadable)) label(el("status"), "someUnreadable");
   pages.describeAll();
   const mine = session;
@@ -327,10 +326,16 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   if (to.ariaPressed !== "true") to.click();
 });
+// A shortcut for the mouse. The menu beside it does the same.
+el("note-title").onclick = () => {
+  if (!button("note-open").disabled && !button("note-open").hidden)
+    el("rename").click();
+};
 el("back").onclick = () => {
   pages.input.finish();
   main.classList.remove("open");
   const row = document.querySelector<HTMLElement>("nav [aria-current]");
+  row?.scrollIntoView({ block: "center" });
   (row ?? el("search")).focus();
 };
 
