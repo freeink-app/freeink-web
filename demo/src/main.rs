@@ -247,6 +247,7 @@ const CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; wor
 
 async fn restrict(req: Request, next: Next) -> Response {
     let path = req.uri().path();
+    let page = !path.starts_with("/v1/");
     let login = req.method() == Method::POST && matches!(path, "/v1/kdf" | "/v1/sessions");
     if req.method() != Method::GET
         && !login
@@ -263,7 +264,10 @@ async fn restrict(req: Request, next: Next) -> Response {
     let mut response = next.run(req).await;
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_SECURITY_POLICY, CSP.parse().unwrap());
-    headers.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    // Cloud says it itself for `/v1`. Setting it here too would hide that it is missing.
+    if page {
+        headers.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    }
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, "nosniff".parse().unwrap());
     headers.insert(header::REFERRER_POLICY, "no-referrer".parse().unwrap());
     response

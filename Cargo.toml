@@ -5,7 +5,7 @@ resolver = "3"
 [workspace.dependencies]
 freeink-core = { git = "https://github.com/freeink-app/freeink", rev = "f12df02610b79625c24e05c2497bb7b4f713a19c" }
 freeink-render = { git = "https://github.com/freeink-app/freeink", rev = "f12df02610b79625c24e05c2497bb7b4f713a19c" }
-freeink-sync = { git = "https://github.com/freeink-app/freeink-cloud", rev = "6ae5badbf93c61aff25e97af8474e268dee1f845" }
+freeink-sync = { git = "https://github.com/freeink-app/freeink-cloud", rev = "7dc5b44bc92dc7e78e7e9d18eba4119c4faf2153" }
 serde_json = "=1.0.157"
 uuid = "=1.30.0"
 wasm-bindgen = "=0.2.131"
