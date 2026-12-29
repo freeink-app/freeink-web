@@ -10,8 +10,8 @@ freeink-core.workspace = true
 freeink-render.workspace = true
 freeink-sync.workspace = true
 uuid.workspace = true
-freeink-cloud = { git = "https://github.com/freeink-app/freeink-cloud", rev = "7dc5b44bc92dc7e78e7e9d18eba4119c4faf2153" }
-freeink-library = { git = "https://github.com/freeink-app/freeink-cloud", rev = "7dc5b44bc92dc7e78e7e9d18eba4119c4faf2153" }
+freeink-cloud = { git = "https://github.com/freeink-app/freeink-cloud", rev = "d942464829c31c11cec9be4642c05514434208c5" }
+freeink-library = { git = "https://github.com/freeink-app/freeink-cloud", rev = "d942464829c31c11cec9be4642c05514434208c5" }
 serde = "=1.0.230"
 rusqlite = { version = "=0.44.0", features = ["fallible_uint"] }
 axum = { version = "=0.8.9", default-features = false }
