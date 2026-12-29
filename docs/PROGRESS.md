@@ -1,6 +1,6 @@
 # Private trial · 2026-12-29
 
-Stages 2 to 5 are merged into `main`, see [stage 5](DESIGN.md#stage-5--notes-and-pages). The web uses the crates of FreeInk Cloud 0.7.1.
+Stages 2 to 6 are done, see [stage 6](DESIGN.md#stage-6--objects). The web uses the crates of FreeInk Cloud 0.7.1.
 
 The owner approved a private trial for a few invited people. Ready for it:
 

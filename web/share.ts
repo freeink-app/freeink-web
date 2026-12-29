@@ -2,6 +2,7 @@
 import { button, copyText, el, label, t } from "./dom.js";
 import { post } from "./link.js";
 import { byIndex, name, selected, type Note } from "./list.js";
+import { canBegin } from "./saving.js";
 import type { Label } from "./words.js";
 
 type Link = {
@@ -46,6 +47,7 @@ function left({ until }: Link) {
 }
 
 el("share-note").onclick = () => {
+  if (!canBegin()) return;
   note = selected;
   link = undefined;
   known = false;

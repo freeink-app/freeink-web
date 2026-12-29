@@ -144,6 +144,26 @@ export const words = {
     "Chưa làm được. Hãy thử lại sau.",
   ],
 
+  // Objects, with the words of the desktop app
+  lasso: ["Lasso", "Khoanh chọn"],
+  shapes: ["Shapes", "Hình dạng"],
+  text: ["Text", "Văn bản"],
+  picture: ["Image", "Hình ảnh"],
+  line: ["Line", "Đường thẳng"],
+  arrow: ["Arrow", "Mũi tên"],
+  rect: ["Rectangle", "Hình chữ nhật"],
+  ellipse: ["Ellipse", "Hình elip"],
+  triangle: ["Triangle", "Hình tam giác"],
+  edit: ["Edit", "Sửa"],
+  selection: [
+    "Selected. Move it with the arrow keys, or remove it with Delete.",
+    "Đã chọn. Dùng phím mũi tên để di chuyển, phím Delete để xóa.",
+  ],
+  badPicture: [
+    "This picture cannot be opened. Use a PNG or JPEG file.",
+    "Không mở được ảnh này. Hãy dùng tệp PNG hoặc JPEG.",
+  ],
+
   // The state of saving
   waiting: ["Saving…", "Đang lưu…"],
   saved: ["Saved", "Đã lưu"],
@@ -268,8 +288,8 @@ export const words = {
   manyPages: ["pages", "trang"],
   other: ["other version", "bản khác"],
   pick: [
-    "Choose a note to read or write. To add text, shapes or files, or to see earlier versions, use FreeInk on your computer.",
-    "Chọn một ghi chú để đọc hoặc viết. Để thêm chữ, hình, tệp hoặc xem phiên bản cũ, hãy dùng FreeInk trên máy tính.",
+    "Choose a note to read or write. To add files or to see earlier versions, use FreeInk on your computer.",
+    "Chọn một ghi chú để đọc hoặc viết. Để thêm tệp hoặc xem phiên bản cũ, hãy dùng FreeInk trên máy tính.",
   ],
   word: [
     "This is a Word note. Open it in FreeInk on your computer.",

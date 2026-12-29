@@ -77,7 +77,7 @@ export let failed: Failure | undefined,
 const key = (p: Job) => p.index + "/" + p.page;
 const edited = (p: Place) => edits.some((e) => key(e) === key(p));
 export const pending = () =>
-  !!(dirty.size || edits.length || saving || input.busy());
+  !!(dirty.size || edits.length || saving || input.busy() || input.isWriting());
 export const isCut = () => failed === "offline" || failed === "busy";
 const enabled = () =>
   !!writing && !failed && !leaving && navigator.onLine && !saving?.task;
@@ -96,7 +96,9 @@ function controls() {
   button("undo").disabled = !allowed || !(flags & 1) || working || !!saving;
   button("redo").disabled = !allowed || !(flags & 2) || working || !!saving;
   button("append").disabled = !still || (selected?.pages.length ?? 0) >= 2000;
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]"))
+  for (const b of document.querySelectorAll<HTMLButtonElement>(
+    "[data-tool], #image",
+  ))
     b.disabled = !allowed;
   el("retry").hidden = !failed || expired;
   el("give-up").hidden = !(failed || expired) || !pending();
@@ -342,7 +344,8 @@ export async function giveUp() {
 }
 
 // Whether something new can begin. If not, it says so.
-function canBegin() {
+export function canBegin() {
+  input.finish();
   if (enabled() && !pending()) return true;
   label(el("status"), "notNow");
   return false;
@@ -359,7 +362,8 @@ export function setPaper(place: Place, paper: Paper) {
 el("append").onclick = () => selected && run({ append: null }, selected);
 for (const action of ["undo", "redo"])
   el(action).onclick = () => {
-    if (focus && enabled() && !input.busy()) change(focus, action);
+    input.finish();
+    if (focus && enabled()) change(focus, action);
   };
 export function forgetFocus() {
   focus = undefined;

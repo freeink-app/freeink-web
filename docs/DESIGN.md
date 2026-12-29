@@ -205,6 +205,16 @@ Approved 2026-12-29: rename, delete, restore and move notes, choose paper, move 
 - **Paper** is an edit of a page like a stroke, with undo. Pages of a PDF keep their background, and a page with something below the edge of landscape paper stays upright. The network worker has no fonts, so it estimates the height of text on the large side.
 - **Not here:** paper for all pages at once, duplicates, renaming or removing a whole folder, empty folders, dragging and small pictures of pages, and older versions. A restored note stays in the list of deleted ones, as on the desktop.
 
+### Stage 6 · Objects
+
+Approved 2026-12-29: lasso, shapes, text and pictures, with the names of the desktop.
+
+- **Where the work is.** `web/objects.ts` draws the gesture in a layer over the canvas and sends one command. The network worker (`cloud/src/objects.rs`) finds what lies in an area with the hit test of the desktop and changes the page, with undo. The layer stays until the page is drawn again, so nothing blinks.
+- **Unknown fields stay.** Moving adds to the numbers in the JSON. Changing a text or the size of a picture sets only those fields.
+- **Text.** The editor is a real text area, so Telex, VNI and the keyboards of tablets work. It opens in the tap itself, and shows the text below the finger once the worker has found it. Another tool, note or sign-out keeps what was typed. The network worker has no fonts, so the frame of a selected text is an estimate.
+- **Pictures** are drawn anew, up to 4,096 pixels a side and 4 megapixels, so place and camera do not get into the note. From 32 KB on they are files of their own, like on the desktop. The worker keeps up to 64 MB of them, and a line beside one does not fetch it again.
+- **Not here:** turning, copying, groups, fonts, bold, the size of shapes and texts, changing colors afterwards, and rubbing out anything but ink.
+
 ### Share links
 
 Approved 2026-12-29: open a share link and look at the note, without an account. The proxy sends `/s` to `/app/`, so a click on `/s#<link>.<key>` shows the note. “Open in the app” gives that address back, for FreeInk on the computer.

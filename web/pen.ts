@@ -1,4 +1,5 @@
 import init, { Paper } from "./ink.js";
+import { isObject, objects, type Picked } from "./objects.js";
 
 let target: CanvasRenderingContext2D | undefined;
 Object.assign(globalThis, {
@@ -11,10 +12,18 @@ Object.assign(globalThis, {
   },
 });
 // The medium width is the one that a new desktop app has.
-const widths = { pen: [1.5, 3, 6], highlighter: [2, 4, 8] };
+// For a text it is the size of the letters.
+const widths = {
+  pen: [1.5, 3, 6],
+  highlighter: [2, 4, 8],
+  shape: [1.5, 3, 6],
+  text: [16, 22, 36],
+};
 const inks = {
   pen: { color: "#262e3a", size: 1 },
   highlighter: { color: "#f0a829", size: 1 },
+  shape: { color: "#262e3a", size: 1 },
+  text: { color: "#262e3a", size: 1 },
 };
 const isInk = (tool: string): tool is keyof typeof inks => tool in inks;
 
@@ -22,7 +31,10 @@ export function pen(
   pages: HTMLElement,
   enabled: () => boolean,
   commit: (card: HTMLElement, command?: string) => void,
+  pick: Parameters<typeof objects>[1],
 ) {
+  const things = objects(commit, pick),
+    shape = document.getElementById("shape-kind") as HTMLSelectElement;
   let tool = "",
     ready = false,
     // Once there is a pen, fingers and palms never draw.
@@ -41,6 +53,7 @@ export function pen(
       b.setAttribute("aria-pressed", String(b.id === tool));
     const ink = isInk(tool) ? inks[tool] : undefined;
     document.getElementById("ink")!.hidden = !ink;
+    shape.hidden = tool !== "shape";
     for (const b of all("[data-color]"))
       b.setAttribute("aria-pressed", String(b.dataset.color === ink?.color));
     for (const b of all("[data-size]"))
@@ -60,6 +73,7 @@ export function pen(
     touches();
   };
   function choose(name: string) {
+    things.finish();
     tool = name;
     show();
   }
@@ -107,6 +121,27 @@ export function pen(
     if (end || (!isPen && e.button !== 0)) return;
     penIsDown = isPen;
     touches();
+    if (isObject(tool) && !(e.buttons & 32) && e.button !== 5) {
+      const look = isInk(tool) ? inks[tool] : inks.pen;
+      const width = isInk(tool) ? widths[tool][look.size] : 0;
+      const stop = things.down(
+        tool,
+        e,
+        canvas,
+        { color: look.color, width, shape: shape.value },
+        () => {
+          if (isPen) {
+            quietUntil = performance.now() + 500;
+            setTimeout(touches, 510);
+          }
+          penIsDown = false;
+          end = abandonTouch = undefined;
+        },
+      );
+      end = () => stop(true);
+      if (finger) abandonTouch = () => stop(false);
+      return;
+    }
     const card = canvas.parentElement!;
     const r = canvas.getBoundingClientRect(),
       scale = 816 / r.width;
@@ -212,5 +247,16 @@ export function pen(
         finish;
     move(e);
   };
-  return { finish: () => end?.(), busy: () => !!end, reset: () => choose("") };
+  return {
+    finish: () => {
+      end?.();
+      things.finish();
+    },
+    busy: () => !!end,
+    // A text that is not on the page yet.
+    isWriting: things.isWriting,
+    picked: (data: Picked) => things.picked(data),
+    select: () => choose("select"),
+    reset: () => choose(""),
+  };
 }

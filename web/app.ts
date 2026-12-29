@@ -228,6 +228,7 @@ function receive(data: any) {
   else if (data.links) share.showLinks(data.links);
   else if (data.linksFailed) share.linksFailed(data.linksFailed);
   else if (data.sharing) share.sharing(data.sharing);
+  else if (data.picked) pages.picked(data.picked);
   else if ("deleted" in data) manage.showDeleted(data.deleted);
   else if (data.bytes || data.error) {
     pages.display(data);
