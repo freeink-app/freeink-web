@@ -28,7 +28,8 @@ try {
     assert.ok(await ink(y), "ink at " + y);
   };
   const line = async (y, between) => {
-    const box = await page.locator(canvas).boundingBox();
+    // Not of the canvas: a new picture may just take its place.
+    const box = await page.locator("article:first-child").boundingBox();
     const at = (x) => [box.x + x, box.y + y];
     await page.mouse.move(...at(100));
     await page.mouse.down();

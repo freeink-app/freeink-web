@@ -42,7 +42,15 @@ pub fn listen(cloud: &Cloud, address: SocketAddr, concurrent: Vec<Push>) {
                 Value::Null
             }
             "read" => desktop.read(title),
-            "write" => desktop.write(title),
+            "write" => {
+                desktop.write(title, false);
+                desktop.sync();
+                Value::Null
+            }
+            // Without a connection: only the next command that syncs sends it.
+            "write-offline" => desktop.write(title, false),
+            // The first page goes, and the line is on the one behind it.
+            "remove-page-offline" => desktop.write(title, true),
             "titles" => desktop.titles(),
             "delete" => desktop.delete(title),
             "sessions" => {
@@ -201,9 +209,18 @@ impl Desktop {
     }
 
     /// Draws a line on the first page and changes the title, as the app does it.
-    fn write(&mut self, title: &str) -> Value {
+    fn write(&mut self, title: &str, without_first: bool) -> Value {
         self.sync();
         let note = self.find(title);
+        if without_first {
+            for step in [
+                "DELETE FROM pages WHERE note_id = ?1 AND n = 0",
+                "UPDATE pages SET n = -n WHERE note_id = ?1",
+                "UPDATE pages SET n = -1 - n WHERE note_id = ?1",
+            ] {
+                self.conn.execute(step, [&note]).unwrap();
+            }
+        }
         let page = "SELECT json FROM pages WHERE note_id = ?1 AND n = 0";
         let page: String = self.conn.query_row(page, [&note], |r| r.get(0)).unwrap();
         let mut page: Page = serde_json::from_str(&page).unwrap();
@@ -217,7 +234,6 @@ impl Desktop {
         let save = "UPDATE notes SET title = ?2, json = json_set(json, '$.title', ?2),
             modified = modified + 1 WHERE id = ?1";
         self.conn.execute(save, params![note, title]).unwrap();
-        self.sync();
         Value::Null
     }
 
