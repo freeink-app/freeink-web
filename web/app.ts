@@ -233,7 +233,7 @@ function receive(data: any) {
   else if (data.cover) covers.show(data.cover);
   else if (data.picked) pages.picked(data.picked);
   else if ("deleted" in data) manage.showDeleted(data.deleted);
-  else if (data.bytes || data.error) {
+  else if (data.bytes || data.bare || data.error) {
     pages.display(data);
     if (data.error) look(); // perhaps there is a newer version of the page
   }

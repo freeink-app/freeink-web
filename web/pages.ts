@@ -11,13 +11,17 @@ const pages = el("pages"),
 let zoom = 1,
   frame = 0,
   paused = false,
-  // The page that the worker draws, and whether it was written on since.
+  // The page that the worker draws, whether only without strokes, and whether it was written on
+  // since.
   active: HTMLElement | undefined,
+  onlyBare = false,
   spoiled = false;
 
 export type Place = { index: number; page: string };
 type Page = {
-  bytes: Uint8Array<ArrayBuffer>;
+  bytes?: Uint8Array<ArrayBuffer>;
+  // The same without strokes.
+  bare?: Uint8Array<ArrayBuffer>;
   width: number;
   warning: boolean;
   accessibleText: string;
@@ -54,8 +58,13 @@ export function write(
     commit(place(card), command);
     request();
   };
-  input = pen(pages, enabled, finished, (card, turn, area) =>
-    post({ pick: { ...place(card), area: JSON.stringify(area), turn } }),
+  input = pen(
+    pages,
+    enabled,
+    finished,
+    (card, turn, area) =>
+      post({ pick: { ...place(card), area: JSON.stringify(area), turn } }),
+    request,
   );
   const file = el("image-file") as HTMLInputElement;
   el("image").onclick = () => {
@@ -260,7 +269,14 @@ export function request() {
 }
 function load() {
   frame = 0;
-  if (paused || input.busy() || !selected || !view.clientWidth) return;
+  if (paused || !selected || !view.clientWidth) return;
+  if (input.busy()) {
+    // Under the eraser nothing changes, but it may still need what is below the ink.
+    const canvas = input.wiped();
+    if (canvas && !active && input.lacks(canvas))
+      draw(canvas.parentElement!, [], "only");
+    return;
+  }
   const bounds = view.getBoundingClientRect();
   const all = cards();
   const visible = all.filter((c) => {
@@ -286,25 +302,51 @@ function load() {
     }
   if (active) return;
   for (const card of wanted) {
-    if (!(card instanceof HTMLElement) || card.dataset.ready !== undefined)
-      continue;
-    const place = { index: selected.index, page: card.dataset.page! };
-    if (held(place)) continue;
-    active = card;
-    spoiled = false;
-    if (!drawn(card)) label(card.firstElementChild as HTMLElement, "wait");
-    card.dataset.width = String(card.clientWidth);
+    if (!(card instanceof HTMLElement)) continue;
+    const canvas = drawn(card),
+      isReady = card.dataset.ready !== undefined,
+      erasing = visible.includes(card) && input.isErasing();
+    if (isReady && !(erasing && canvas && input.lacks(canvas))) continue;
+    if (held({ index: selected.index, page: card.dataset.page! })) continue;
+    if (!canvas) label(card.firstElementChild as HTMLElement, "wait");
+    if (!isReady) card.dataset.width = String(card.clientWidth);
     const next = [...wanted]
       .filter((c) => c instanceof HTMLElement && c !== card)
       .filter((c) => (c as HTMLElement).dataset.ready === undefined)
       .map((c) => (c as HTMLElement).dataset.page!);
-    post({ ...place, next, width: card.clientWidth * devicePixelRatio });
+    draw(card, next, isReady ? "only" : erasing ? "too" : undefined);
     break;
   }
 }
+function draw(card: HTMLElement, next: string[], bare?: "too" | "only") {
+  const place = { index: selected!.index, page: card.dataset.page! };
+  if (held(place)) return;
+  active = card;
+  spoiled = false;
+  onlyBare = bare === "only";
+  const width =
+    bare === "only" ? drawn(card)!.width : card.clientWidth * devicePixelRatio;
+  post({ ...place, next, width, bare });
+}
+function picture(bytes: Uint8Array<ArrayBuffer>, width: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = bytes.length / 4 / width;
+  const data = new ImageData(new Uint8ClampedArray(bytes.buffer), width);
+  canvas.getContext("2d")!.putImageData(data, 0, 0);
+  return canvas;
+}
 export function display(data: Page) {
-  const card = active;
+  const card = active,
+    old = card && drawn(card);
   active = undefined;
+  if (onlyBare) {
+    // Whatever went wrong with it, the page itself is there.
+    const fits = data.bare && data.width === old?.width;
+    if (old && !spoiled)
+      input.bare(old, fits ? picture(data.bare!, data.width) : null);
+    return request();
+  }
   // Ink that is not in this picture must not vanish, so it is drawn again later.
   const late = spoiled || input.busy();
   if (
@@ -318,17 +360,12 @@ export function display(data: Page) {
       card.firstElementChild as HTMLElement,
       data.error ? "page" : data.warning ? "warning" : undefined,
     );
-    if (!data.error) {
-      const canvas = document.createElement("canvas");
+    if (data.bytes) {
+      const canvas = picture(data.bytes, data.width);
       canvas.dataset.template = data.template;
       canvas.dataset.height = String(data.height);
-      canvas.width = data.width;
-      canvas.height = data.bytes.length / 4 / data.width;
+      if (data.bare) input.bare(canvas, picture(data.bare, data.width));
       card.style.aspectRatio = canvas.width + "/" + canvas.height;
-      const picture = new Uint8ClampedArray(data.bytes.buffer);
-      canvas
-        .getContext("2d")!
-        .putImageData(new ImageData(picture, canvas.width), 0, 0);
       canvas.setAttribute("role", "img");
       canvas.textContent = data.accessibleText;
       drawn(card)?.remove();

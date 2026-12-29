@@ -40,17 +40,25 @@ onmessage = async ({ data }) => {
       )
       .map((i: { text: string }) => i.text)
       .join("\n");
-    const bytes = renderer.page(data.doc, width);
+    // What is left where the eraser goes. It only takes strokes, see cloud/src/write.rs.
+    const items = page.items.filter(
+      (i: { kind: string }) => i.kind !== "stroke",
+    );
+    const bare =
+      data.bare && renderer.page(JSON.stringify({ ...page, items }), width);
+    const bytes =
+      data.bare === "only" ? undefined : renderer.page(data.doc, width);
     postMessage(
       {
         bytes,
+        bare,
         width,
         warning,
         accessibleText,
         height,
         template: JSON.stringify(page.template),
       },
-      { transfer: [bytes.buffer] },
+      { transfer: [bytes, bare].filter((b) => b).map((b) => b.buffer) },
     );
   } catch {
     postMessage({ error: true });
