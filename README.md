@@ -1,6 +1,6 @@
 # FreeInk Web
 
-An online reading and handwriting companion for FreeInk Cloud. The local harness creates a temporary loopback server with synthetic encrypted notes. Use only the disposable account below. Nothing is deployed.
+An online reading and handwriting companion for FreeInk Cloud. The local harness creates a temporary loopback server with synthetic encrypted notes. Use only the disposable account below. A private trial is being [prepared](docs/ADMIN.md). Nothing is deployed from here.
 
 ## Run on macOS or Linux
 
@@ -20,6 +20,7 @@ npm ci --ignore-scripts
 | `npm start` | Build and print a temporary loopback URL. Stop with Ctrl+C |
 | `npm run test:load` | Run ten disposable Chrome sessions for 30 minutes and verify all marks after login. `node tests/load.mjs 1` takes one minute with nine |
 | `npm run test:proxy` | Rehearse a local Apache upgrade and rollback with keyboard and throttled CPU checks |
+| `sh scripts/archive.sh` | Pack a clean commit for a server into one archive and print its SHA-256 |
 | `npm run lint` | Check Rust formatting, Clippy and web formatting |
 
 Wait for the printed address while the server seeds 200 notes. Open it on the same machine and sign in as `demo` with `made-up-password`. Filter by School and search for **Bài tập**. Scroll through its 200 pages, change zoom and try the PDF, Word and Unknown entries. Switch language and theme. Closing the tab also ends its session. Restart to discard the test database.
@@ -44,4 +45,4 @@ Use `EDGE=1 npm test` with installed Microsoft Edge instead of Chrome. See the [
 - Only the local harness links the AGPL server. Axum 0.8.9 and Tokio 1.55.0 already serve Cloud. tempfile 3.27.0 isolates its database and objects.
 - npm has only development dependencies. TypeScript 5.9.3 checks browser code, Prettier 3.6.2 checks formatting and playwright-core 1.66.1 drives installed Chrome. Linux CI uses Playwright Chromium headless shell 161.0.8219.4 (revision 1260). No browser library or CDN ships with the page.
 
-See [design and measurements](docs/DESIGN.md) and [status](docs/PROGRESS.md). Original web sources are [MIT](LICENSE). The linked test server is local only and subject to [FreeInk Cloud's AGPL-3.0-only](https://github.com/freeink-app/freeink-cloud/blob/8ae816e7d8e745444c05f3ff50164545449eda6f/crates/freeink-cloud/Cargo.toml). Do not distribute the harness as an MIT-only server.
+See [design and measurements](docs/DESIGN.md) and [status](docs/PROGRESS.md). Original web sources are [MIT](LICENSE). The linked test server is local only and subject to [FreeInk Cloud's AGPL-3.0-only](https://github.com/freeink-app/freeink-cloud/blob/6ae5badbf93c61aff25e97af8474e268dee1f845/crates/freeink-cloud/Cargo.toml). Do not distribute the harness as an MIT-only server.

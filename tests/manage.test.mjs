@@ -28,11 +28,14 @@ try {
     await page.click("#" + item);
   };
   const done = () => page.click("#done");
-  const write = async (y) => {
+  const write = async (y, sheet = "article:first-child") => {
     if ((await page.getAttribute("#pen", "aria-pressed")) !== "true")
       await page.click("#pen");
     await page.waitForSelector("#pen[aria-pressed=true]");
-    const box = await page.locator(canvas).boundingBox();
+    // Only a page with a picture takes ink. A new picture may just take the place of the old one,
+    // so this measures the page.
+    await page.waitForSelector(sheet + " canvas");
+    const box = await page.locator(sheet).boundingBox();
     await page.mouse.move(box.x + 100, box.y + y);
     await page.mouse.down();
     await page.mouse.move(box.x + 560, box.y + y, { steps: 12 });
@@ -40,7 +43,10 @@ try {
   };
   const template = (name) =>
     page.waitForSelector(`${canvas}[data-template='"${name}"']`);
-  await sign(page, url);
+  await page.goto(url);
+  await page.waitForSelector("#login .trial >> text=Trial version");
+  await sign(page);
+  await page.waitForSelector("aside .trial >> text=the safer choice");
 
   // A new note has the chosen paper, and so has the page that is added.
   await page.click("#create:enabled");
@@ -167,6 +173,63 @@ try {
   await done();
   await says("status", "changed");
   assert.ok((await tell("titles")).includes("Note 014 from the desktop"));
+
+  // A page is deleted on one side while the other writes on it, and neither knows yet. The page
+  // stays with what was written, whichever side is first.
+  const look = () => page.evaluate(() => dispatchEvent(new Event("focus")));
+  const strokes = (page) => page.items.filter((i) => i.kind === "stroke");
+  await open(page, "Note 016");
+  await page.waitForSelector(canvas);
+  let whole = await ids();
+  await tell("write-offline Note 016");
+  await pick("page-open", "remove-page");
+  await done();
+  await page.waitForFunction(
+    () => document.querySelectorAll("article").length === 9,
+  );
+  await saved();
+  read = await tell("read Note 016 from the desktop");
+  assert.deepEqual(read.manifest.pages, whole);
+  assert.equal(strokes(read.pages[0]).length, 1);
+  await look();
+  await page.waitForSelector("#note-title >> text=Note 016 from the desktop");
+  assert.deepEqual(await ids(), whole);
+
+  // There the page goes and the next one changes. Here both get ink.
+  await open(page, "Note 017");
+  await page.waitForSelector(canvas);
+  whole = await ids();
+  await tell("remove-page-offline Note 017");
+  await write(200);
+  await saved();
+  const second = "article:nth-child(2)";
+  await page.waitForSelector(second + " canvas");
+  await page.locator(second).evaluate((c) => c.scrollIntoView());
+  await write(200, second);
+  await saved();
+  read = await tell("read Note 017 from the desktop");
+  assert.deepEqual(read.manifest.pages, whole);
+  assert.equal(strokes(read.pages[0]).length, 1);
+  assert.equal(strokes(read.pages[1]).length, 2);
+  await look();
+  await page.waitForSelector("#note-title >> text=Note 017 from the desktop");
+  assert.deepEqual(await ids(), whole);
+
+  // The server has the deletion already. Ink for that page goes into a copy.
+  await open(page, "Note 018");
+  await page.waitForSelector(canvas);
+  whole = await ids();
+  await tell("remove-page-offline Note 018");
+  await tell("titles");
+  await write(200);
+  await says("status", "copy");
+  await saved();
+  read = await tell("read Note 018 from the desktop");
+  assert.deepEqual(read.manifest.pages, whole.slice(1));
+  assert.equal(strokes(read.pages[0]).length, 1);
+  read = await tell("read Note 018 from the desktop (other version)");
+  assert.equal(read.pages.length, 1);
+  assert.equal(strokes(read.pages[0]).length, 1);
 
   // A name from here and ink from there go together.
   await open(page, "Note 015");

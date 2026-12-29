@@ -57,4 +57,4 @@ One tab with six rounds of a long note, the PDF and a short note peaked at 1,343
 
 1. Repeat the browser matrix in [DESIGN](DESIGN.md#2-input-and-compatibility) on current and previous shipping versions, Windows, Android, iPad, Safari and slow hardware. Measure sustained memory and confirm scroll p95 under 50 ms on the slowest device. Test the physical pen, palm rejection, pinch, tilt, buttons and latency. The owner has no drawing tablet available yet.
 2. Test both languages with VoiceOver and NVDA, keyboard and system zoom. Resolve inaccessible content and any critical findings. Test low-memory behavior and the decoder limits.
-3. Review the outstanding dependency and memory risks, repeat delivery checks with the intended TLS proxy and run Linux CI before merge. No publication or deployment is authorized.
+3. Review the outstanding dependency and memory risks, repeat delivery checks with the intended TLS proxy and run Linux CI before merge. No public release is authorized. The [private trial](ADMIN.md) is.

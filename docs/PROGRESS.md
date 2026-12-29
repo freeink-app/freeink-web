@@ -1,3 +1,11 @@
-# Stage 5 · 2026-12-29
+# Private trial · 2026-12-29
 
-[Stage 5](DESIGN.md#stage-5--notes-and-pages) is built on the branch `stage-5`, which continues `stage-4`, and tested with synthetic data. Stages 2 to 5 have pull requests that wait for the owner. No physical pen, tablet or screen reader was tried: see [what is left](AUDIT.md#before-release). No deployment.
+Stages 2 to 5 are merged into `main`, see [stage 5](DESIGN.md#stage-5--notes-and-pages). The web uses the crates of FreeInk Cloud 0.7.0.
+
+The owner approved a private trial for a few invited people. Ready for it:
+
+- The sign-in page and the library say that this is a trial version and that the app is the safer choice.
+- [One archive](ADMIN.md#make-the-archive) for the server, the same for the same commit.
+- Tests delete a page on one side while the other writes, both ways round, with the library code of the desktop.
+
+Not deployed from here: the server is prepared separately. The web does not make, list or open share links yet. No physical pen, tablet, screen reader or real HTTPS proxy was tried: see [what is left](AUDIT.md#before-release).
