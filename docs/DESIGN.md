@@ -1,6 +1,6 @@
 # FreeInk Web design
 
-Stage 3 approved 2026-12-29 with physical pen testing deferred by the owner. This is an online companion. Read existing accounts on the same origin. No persistent notes, tokens, keys, offline mode or service worker. Sections 1–3 record stage 0 experiments only. The plan below supersedes those recommendations.
+Stage 4 approved 2026-12-29. Physical pen testing is still deferred by the owner. This is an online companion. Read existing accounts on the same origin. No persistent notes, tokens, keys, offline mode or service worker. Sections 1–3 record stage 0 experiments only. The plan below supersedes those recommendations.
 
 Baseline: [FreeInk 1.31.0](https://github.com/freeink-app/freeink/tree/67a3044bf93413326fb077a6f7d9b8405738fafd/freeink-rs/crates), [Cloud 0.6.0 plus no-store](https://github.com/freeink-app/freeink-cloud/tree/8ae816e7d8e745444c05f3ff50164545449eda6f), [protocol 1](https://github.com/freeink-app/freeink-cloud/blob/8ae816e7d8e745444c05f3ff50164545449eda6f/docs/PROTOCOL.md). No upstream edits or changes to protocol, encryption, merging or note format. All results below are from synthetic data.
 
@@ -175,5 +175,20 @@ On the same Mac, Chrome started the push 1,029 ms after lift and reported 17 ms 
 See [audit results](AUDIT.md) and the [administrator rehearsal](ADMIN.md). A 401 with pending edits hides the library. The same worker retains the pending revision IDs and accepts a new session only for the original username and matching account key. The local proxy rehearsal pins assets by release ID and switches the entry atomically.
 
 Audit delivery, dependencies, hostile files, session loss and update recovery against sections 5–6. Test current and previous browsers in section 2 on physical computers and tablets, including slow hardware. Check keyboard navigation, screen readers, contrast, zoom and both languages. Repeat both workloads under load with 10 concurrent synthetic sessions for 30 minutes on an isolated loopback server. Record peak process memory, failures and response times. Target scroll p95 under 50 ms on the slowest device, zero lost edits, crashes or unresolved critical safety and accessibility issues. Document browser limits. Finish with a tested administrator guide covering same-origin proxy setup, headers, upgrades and rollback, and a final audit. Publication and deployment need separate approval.
+
+### Stage 4 · Ready for daily use
+
+The scope of stages 1 and 2 stays. The network worker alone reads, merges and sends. The rest is split by job: the list, the pages, saving, and the session.
+
+- **News.** The worker keeps the last `seq`, era and revisions. It asks for changes when a note is opened, when the tab is shown or gets focus, and every minute while it is visible, but only when nothing is unsaved. It never waits for news on the connection, because that would block saving. Pages are named by their UUID, so a page that another device adds, moves or removes cannot redirect an edit. The page on screen changes only between strokes and without unsaved ink. An edit on a page that was removed meanwhile starts from its last revision and becomes a separate note.
+- **Failed saves.** The worker names the reason: no connection, busy server, full storage, too large, too old, or refused. The interface says in plain words what to do. **Retry** stays, and **Give up unsaved changes…** lists what would be lost and asks first. It also works while signing out or after the session ended. A restored server is compared like on the desktop: what it no longer has is sent again, never taken as deleted.
+- **Copies** are called like the note, with "(other version)" or "(bản khác)", and stay in its folder.
+- **Sessions.** The window holds the token and number of its session for one purpose: `pagehide` ends it with a `keepalive` request, which a worker that is being closed cannot send. The account key stays in the worker. A tab that crashes or is killed by the system still leaves a session behind.
+- **Time limits.** 5 minutes for an object of at most 8 MiB, one minute for everything else. A file of 100 MB is many objects, so it needs 28 KB/s and no single long request.
+- **Pen and finger.** After the first contact of a pen, fingers scroll and zoom until the tab is closed, and an unfinished finger stroke is taken off the page. Without a pen a finger draws.
+- **Ink.** The first five colors of the desktop and three widths, remembered for each tool in memory. The highlighter starts at the width of the desktop.
+- **Looks.** Colors, spacing, icons and words of FreeInk 1.33.0. No fonts or images are added.
+
+Done when lint, the browser tests, the proxy rehearsal and Linux CI pass, a test with `freeink-sync` and `freeink-library` reads and writes the same notes, and screenshots in both languages and themes were checked on a computer and at tablet size.
 
 No offline support or durable client data. Keep lasso, text and shape tools, page management beyond adding a page, PDF import/export, .freeink files, history and Word editing on desktop. Point users there with one short line where relevant.

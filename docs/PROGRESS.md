@@ -1,5 +1,3 @@
-# Stage 3 · 2026-12-29
+# Stage 4 · 2026-12-29
 
-Local implementation, audit, proxy rehearsal and 30-minute load test finished. All 300 marks were verified after a fresh login. See [audit and remaining gates](AUDIT.md) and [administrator rehearsal](ADMIN.md).
-
-Stage 3 remains open for physical devices and pen, shipping browser matrix, screen readers, memory limits, dependency review and Linux CI. The owner deferred the physical pen test. Word still opens on desktop. Branches stage-2 and stage-3 are local. Keep private. No deployment.
+Working on [stage 4](DESIGN.md#stage-4--ready-for-daily-use) on the branch `stage-4`. Stages 2 and 3 have pull requests that wait for the owner. No deployment.
