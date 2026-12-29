@@ -270,6 +270,9 @@ aside p {
   margin: 8px 0 0;
   font-size: 13px;
 }
+aside .trial {
+  display: block;
+}
 /* Only the list scrolls, so what is below it stays in reach. */
 nav {
   flex: 1 0 0;
