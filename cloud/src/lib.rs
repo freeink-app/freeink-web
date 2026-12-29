@@ -1,4 +1,5 @@
 //! Online protocol 1 client. All secrets stay in the network worker.
+mod manage;
 mod news;
 mod write;
 use freeink_sync::Error;
@@ -72,6 +73,8 @@ fn code(e: Error) -> JsError {
         Error::Refused(QuotaExceeded, ..) => "full",
         Error::Refused(TooLarge, ..) | Error::Damaged(TOO_LARGE) => "large",
         Error::Refused(UpdateRequired, ..) | Error::TooNew => "update",
+        Error::Library(why) if why == manage::CHANGED => "changed",
+        Error::Library(why) if why == manage::NOTHING => "nothing",
         Error::Library(_) => "gone",
         _ => "refused",
     })

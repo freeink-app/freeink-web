@@ -46,7 +46,7 @@ try {
   const make = async (name) => {
     await page.click("#create:enabled");
     await page.fill("#name", name);
-    await page.click("#new .primary");
+    await page.click("#ask .primary");
     await page.waitForSelector(canvas);
     await page.waitForSelector("#append:enabled");
   };

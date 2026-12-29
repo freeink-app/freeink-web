@@ -43,6 +43,7 @@ pub fn listen(cloud: &Cloud, address: SocketAddr, concurrent: Vec<Push>) {
             }
             "read" => desktop.read(title),
             "write" => desktop.write(title),
+            "titles" => desktop.titles(),
             "delete" => desktop.delete(title),
             "sessions" => {
                 let count = |r: &rusqlite::Row| r.get::<_, i64>(0);
@@ -168,6 +169,13 @@ impl Desktop {
         self.conn.query_row(id, [title], |r| r.get(0)).unwrap()
     }
 
+    fn titles(&mut self) -> Value {
+        self.sync();
+        let mut titles = self.conn.prepare("SELECT title FROM notes").unwrap();
+        let titles = titles.query_map([], |r| r.get::<_, String>(0)).unwrap();
+        titles.map(Result::unwrap).collect()
+    }
+
     /// The pages in the library, and the first one as it is on the server.
     fn read(&mut self, title: &str) -> Value {
         self.sync();
@@ -187,7 +195,9 @@ impl Desktop {
         };
         let first = open(MANIFEST).doc["pages"][0].clone();
         let raw = open(serde_json::from_value(first).unwrap()).doc;
-        json!({"pages": pages, "raw": raw})
+        let folder = "SELECT json_extract(json, '$.folder') FROM notes WHERE id = ?1";
+        let folder: Option<String> = self.conn.query_row(folder, [&note], |r| r.get(0)).unwrap();
+        json!({"pages": pages, "raw": raw, "folder": folder, "manifest": open(MANIFEST).doc})
     }
 
     /// Draws a line on the first page and changes the title, as the app does it.

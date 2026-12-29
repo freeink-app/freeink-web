@@ -112,6 +112,21 @@ export function showPage(page: string) {
   cardOf(page)?.scrollIntoView();
   request();
 }
+// The page in the middle of the view.
+export function here() {
+  const box = view.getBoundingClientRect(),
+    middle = box.top + box.height / 2;
+  const all = cards();
+  return (
+    all.find((c) => c.getBoundingClientRect().bottom > middle) ?? all.at(-1)
+  );
+}
+export function closeNote() {
+  select();
+  closeNotes();
+  label(el("hint"), "pick");
+  el("search").focus();
+}
 export function closeNotes() {
   active = undefined;
   input.reset();
@@ -164,7 +179,7 @@ function load() {
     return r.bottom > bounds.top && r.top < bounds.bottom;
   });
   if (!visible.length) return;
-  el("place").textContent = visible[0].dataset.number + " / " + all.length;
+  el("place").textContent = here()!.dataset.number + " / " + all.length;
   const wanted = new Set([
     ...visible,
     visible[0].previousElementSibling,

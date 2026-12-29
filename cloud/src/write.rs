@@ -1,15 +1,16 @@
+use super::manage::{CHANGED, Task};
 use super::*;
-use freeink_core::{Item, erase_items, item_bounds};
+use freeink_core::{Item, LANDSCAPE_H, PageTemplate, erase_items, item_bounds};
 use freeink_sync::{
     merge,
     wire::{Hash, Push, PushPart},
 };
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
 /// How often to begin again when another device is faster.
 const TRIES: usize = 5;
 
-fn invalid() -> Error {
+pub(super) fn invalid() -> Error {
     Error::Damaged("page")
 }
 
@@ -27,10 +28,53 @@ pub(super) struct Draft {
 enum Change {
     Stroke(Value),
     Mask(Value, Vec<usize>),
+    /// The fields of `PAPER`, before and after.
+    Paper([Value; 2], [Value; 2]),
+}
+/// `null` stands for a field that is not there.
+const PAPER: [&str; 2] = ["template", "landscape"];
+/// Added to what `edit` returns if the page keeps its paper.
+const TOO_LOW: u8 = 4;
+const IS_PDF: u8 = 8;
+
+/// Whether something would lie below a page in landscape. Nobody can measure text here, so its
+/// letters count as wide ones.
+fn is_low(items: &[Value]) -> Result<bool, Error> {
+    let height = |text: &str, width: f64, size: f64| {
+        let lines = text.split('\n');
+        let lines = lines.map(|l| {
+            (l.chars().count() as f64 * size * 0.7 / width)
+                .ceil()
+                .max(1.)
+        });
+        lines.sum::<f64>() * size * 1.44
+    };
+    for item in items {
+        // Something unknown may lie anywhere.
+        let Ok(item) = serde_json::from_value::<Item>(item.clone()) else {
+            return Ok(true);
+        };
+        let bounds = item_bounds(&item, &|text, width, size, _| height(text, width, size));
+        if bounds.y + bounds.h > LANDSCAPE_H {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 impl Change {
-    fn apply(&self, items: &mut Vec<Value>, forward: bool) {
+    fn apply(&self, doc: &mut Value, forward: bool) {
+        if let Self::Paper(before, after) = self {
+            for (name, value) in PAPER.iter().zip(if forward { after } else { before }) {
+                match value {
+                    Value::Null => drop(doc.as_object_mut().unwrap().remove(*name)),
+                    value => doc[name] = value.clone(),
+                }
+            }
+            return;
+        }
+        let items = doc["items"].as_array_mut().unwrap();
         match self {
+            Self::Paper(..) => {}
             Self::Stroke(s) => {
                 if forward {
                     items.push(s.clone())
@@ -58,21 +102,41 @@ impl Draft {
     pub fn is_saved(&self) -> bool {
         !self.lost && self.local.doc == self.base.doc
     }
-    fn change(&mut self, cmd: &str) -> Result<(), Error> {
-        let items = self.local.doc["items"].as_array_mut().ok_or_else(invalid)?;
+    fn change(&mut self, cmd: &str) -> Result<u8, Error> {
+        let doc = &mut self.local.doc;
+        let items = doc["items"].as_array().ok_or_else(invalid)?;
         if cmd == "undo" {
             if let Some(change) = self.undo.pop() {
-                change.apply(items, false);
+                change.apply(doc, false);
                 self.redo.push(change)
             }
         } else if cmd == "redo" {
             if let Some(change) = self.redo.pop() {
-                change.apply(items, true);
+                change.apply(doc, true);
                 self.undo.push(change)
             }
         } else {
             let mut value: Value = serde_json::from_str(cmd).map_err(|_| invalid())?;
-            let change = if value["kind"] == "stroke" {
+            let change = if value["template"].is_string() {
+                serde_json::from_value::<PageTemplate>(value["template"].clone())
+                    .map_err(|_| invalid())?;
+                if !doc["pdf"].is_null() {
+                    return Ok(IS_PDF);
+                }
+                let before = PAPER.map(|name| doc[name].clone());
+                let mut after = PAPER.map(|name| value[name].take());
+                let was = before[1] == true;
+                if after[1] == true && !was && is_low(items)? {
+                    return Ok(TOO_LOW);
+                }
+                if (after[1] == true) == was {
+                    after[1] = before[1].clone();
+                }
+                if after == before {
+                    return Ok(0);
+                }
+                Change::Paper(before, after)
+            } else if value["kind"] == "stroke" {
                 value["id"] = json!(Uuid::new_v4());
                 Change::Stroke(value)
             } else {
@@ -92,7 +156,7 @@ impl Draft {
                 let (after, changed) =
                     erase_items(&strokes, mask, |i| item_bounds(i, &|_, _, _, _| 0.));
                 if !changed {
-                    return Ok(());
+                    return Ok(0);
                 }
                 let touched = indices
                     .into_iter()
@@ -101,23 +165,47 @@ impl Draft {
                     .collect();
                 Change::Mask(value, touched)
             };
-            change.apply(items, true);
+            change.apply(doc, true);
             self.redo.clear();
             self.undo.push(change);
         }
-        Ok(())
+        Ok(0)
     }
 }
 
 // Retain the exact revision IDs until the server acknowledges an atomic push.
 pub(super) struct Upload {
-    push: Push,
+    /// Those that the server does not have yet. Only a large note that is restored has several.
+    pushes: VecDeque<Push>,
     page: Page,
+    note: Uuid,
+    /// The part that this is about, and its new revision.
+    part: Uuid,
+    rev: Uuid,
     /// The new content of the manifest, if it is sent, too.
     manifest: Option<Value>,
-    saved: Part,
+    saved: Option<Part>,
     copy: bool,
     merged: bool,
+    /// How many pages of a deleted note are lost.
+    pub missing: usize,
+}
+impl Upload {
+    pub fn new(page: Page, part: Uuid, pushes: Vec<Push>, manifest: Option<Value>) -> Self {
+        let mut parts = pushes.iter().flat_map(|p| &p.parts);
+        Self {
+            page,
+            note: pushes[0].note,
+            part,
+            rev: parts.find(|p| p.part == part).map_or(part, |p| p.rev),
+            pushes: pushes.into(),
+            manifest,
+            saved: None,
+            copy: false,
+            merged: false,
+            missing: 0,
+        }
+    }
 }
 impl Reader {
     /// The last content of a page, and the revision that it has. A page that was deleted while
@@ -128,7 +216,7 @@ impl Reader {
         let r = here.or(self.gone.get(&key)).ok_or_else(invalid)?;
         Ok((read(&mut self.api, &self.key, r)?, r.rev, r.seq))
     }
-    fn upload(&mut self, note: Uuid, part: Uuid, doc: &Part) -> Result<PushPart, Error> {
+    pub(super) fn upload(&mut self, note: Uuid, part: Uuid, doc: &Part) -> Result<PushPart, Error> {
         let rev = Uuid::new_v4();
         let mut body = vec![];
         let sealed = doc.seal(&self.key.of_note(note), note, part, rev);
@@ -155,7 +243,7 @@ impl Reader {
     fn prepare(
         &mut self,
         key: Page,
-        create: Option<&str>,
+        create: Option<&Task>,
         other_version: &str,
         now: i64,
     ) -> Result<Upload, Error> {
@@ -179,7 +267,33 @@ impl Reader {
             if known.is_some() && manifest.is_none() {
                 return Err(Error::Library("The note was deleted".into()));
             }
-            let doc = json!({"template": "ruled", "items": []});
+            let mut doc = json!({"template": "ruled", "items": []});
+            match create {
+                Some(Task::Create {
+                    template,
+                    landscape,
+                    ..
+                }) => {
+                    doc["template"] = json!(template);
+                    doc["landscape"] = json!(landscape);
+                }
+                // The paper of the last page.
+                _ => {
+                    let pages = manifest.as_ref().and_then(|m| m.doc["pages"].as_array());
+                    let last = pages.and_then(|pages| pages.last()?.as_str()?.parse().ok());
+                    if let Some(r) = last.and_then(head) {
+                        match read(&mut self.api, &self.key, r) {
+                            Err(Error::Damaged(_) | Error::TooNew) => {}
+                            page => {
+                                let page = page?.doc;
+                                for name in PAPER.iter().filter(|name| !page[**name].is_null()) {
+                                    doc[name] = page[name].clone();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Part::new(doc, Default::default(), now)
         } else {
             let draft = self.drafts.get(&key).ok_or_else(invalid)?;
@@ -227,7 +341,10 @@ impl Reader {
             false => page,
         };
         if copy || known.is_none() {
-            let (mut title, mut folder) = (create.unwrap_or_default().to_string(), None);
+            let (mut title, mut folder) = (String::new(), None);
+            if let Some(Task::Create { title: new, .. }) = create {
+                title = new.clone();
+            }
             if let Some(known) = known {
                 let there = manifest.as_ref().map(|m| &m.doc);
                 let name = there.map_or(Some(&*known.title), |doc| doc["title"].as_str());
@@ -259,44 +376,80 @@ impl Reader {
             }
         };
         parts.push(self.upload(note, id, &saved)?);
-        Ok(Upload {
-            push: Push {
-                note,
-                era: self.era,
-                seen,
-                parts,
-            },
-            page: key,
-            manifest,
-            saved,
-            copy,
-            merged,
-        })
+        let push = Push {
+            note,
+            era: self.era,
+            seen,
+            parts,
+        };
+        let mut upload = Upload::new(key, id, vec![push], manifest);
+        upload.saved = Some(saved);
+        (upload.copy, upload.merged) = (copy, merged);
+        Ok(upload)
     }
 
+    /// Remembers what the server has now.
+    fn acknowledge(&mut self, push: Push, seq: u64) {
+        for p in push.parts {
+            self.learn(Revision {
+                note: push.note,
+                part: p.part,
+                rev: p.rev,
+                seq,
+                at: 0,
+                device: String::new(),
+                body: p.body,
+                copy: false,
+            });
+        }
+    }
+
+    /// Returns the number of the last push.
     fn send(
         &mut self,
         key: Page,
-        create: Option<&str>,
+        task: Option<&Task>,
         other: &str,
         now: i64,
     ) -> Result<u64, Error> {
-        for _ in 0..TRIES {
+        let mut tries = 0;
+        while tries < TRIES {
             if self.pending.is_none() {
-                match self.prepare(key, create, other, now) {
+                let upload = match task {
+                    None | Some(Task::Create { .. } | Task::Append) => {
+                        self.prepare(key, task, other, now)
+                    }
+                    Some(task) => self.prepare_task(key, task, now),
+                };
+                match upload {
                     // The server has thinned out what was new a moment ago.
-                    Err(Error::Refused(Problem::NotFound, ..)) => continue,
+                    Err(Error::Refused(Problem::NotFound, ..)) => {
+                        tries += 1;
+                        continue;
+                    }
                     upload => self.pending = Some(upload?),
                 }
             }
-            let pending = self.pending.as_ref().ok_or_else(invalid)?;
+            let pending = self.pending.as_mut().ok_or_else(invalid)?;
             if pending.page != key {
                 return Err(invalid());
             }
-            let e = match self.api.push(&pending.push) {
-                Ok(done) => return Ok(done.seq),
+            let push = pending.pushes.front().ok_or_else(invalid)?;
+            let e = match self.api.push(push) {
+                Ok(done) => {
+                    let push = pending.pushes.pop_front().ok_or_else(invalid)?;
+                    let next = pending.pushes.front_mut();
+                    let is_last = next.is_none();
+                    next.into_iter().for_each(|next| next.seen = done.seq);
+                    self.acknowledge(push, done.seq);
+                    if is_last {
+                        return Ok(done.seq);
+                    }
+                    continue;
+                }
                 Err(e) => e,
             };
+            tries += 1;
             use Problem::*;
             let Error::Refused(problem, ..) = &e else {
                 return Err(e); // nobody knows whether it arrived
@@ -309,7 +462,13 @@ impl Reader {
             }
             match problem {
                 Conflict | MissingObjects => {}
-                Ahead => self.pull()?,
+                Ahead => {
+                    self.pull()?;
+                    // Nobody has seen yet what the server has instead.
+                    if matches!(task, Some(Task::Delete | Task::Remove(_))) {
+                        return Err(Error::Library(CHANGED.into()));
+                    }
+                }
                 _ => return Err(e),
             }
         }
@@ -318,6 +477,7 @@ impl Reader {
 }
 #[wasm_bindgen]
 impl Reader {
+    /// Whether there is something to undo (1) and to redo (2), and why the paper stays as it is.
     pub fn edit(&mut self, index: usize, page: &str, cmd: &str) -> Result<u8, JsError> {
         let key = (index, page.parse()?);
         if !self.drafts.contains_key(&key) {
@@ -336,8 +496,8 @@ impl Reader {
             );
         }
         let d = self.drafts.get_mut(&key).unwrap();
-        d.change(cmd).map_err(code)?;
-        Ok(u8::from(!d.undo.is_empty()) + 2 * u8::from(!d.redo.is_empty()))
+        let refused = d.change(cmd).map_err(code)?;
+        Ok(refused + u8::from(!d.undo.is_empty()) + 2 * u8::from(!d.redo.is_empty()))
     }
     /// Forgets what was not saved on this page.
     pub fn give_up(&mut self, index: usize, page: &str) -> Result<(), JsError> {
@@ -345,57 +505,50 @@ impl Reader {
         self.pending = None;
         Ok(())
     }
-    /// Saves a page, or creates one with the title of a new note or with none. A new note has no
-    /// `index`, and a new page the id zero.
+    /// Saves a page, or does a `Task`. A new note has no `index`, and only what is written on a
+    /// page has the id of one.
     pub fn save(
         &mut self,
         index: Option<usize>,
         page: &str,
-        create: Option<String>,
+        task: Option<String>,
         other_version: &str,
         now: f64,
     ) -> Result<String, JsError> {
         let key = (index.unwrap_or(usize::MAX), page.parse()?);
-        let sent = self.send(key, create.as_deref(), other_version, now as i64);
+        let task: Option<Task> = task.map(|t| serde_json::from_str(&t)).transpose()?;
+        let sent = self.send(key, task.as_ref(), other_version, now as i64);
         let seq = sent.map_err(code)?;
-        let Upload {
-            push,
-            manifest,
-            saved,
-            copy,
-            merged,
-            ..
-        } = self.pending.take().unwrap();
-        let note = push.note;
-        let (part, rev) = push.parts.last().map(|p| (p.part, p.rev)).unwrap();
-        for p in push.parts {
-            let new = Revision {
-                note,
-                part: p.part,
-                rev: p.rev,
-                seq,
-                at: 0,
-                device: String::new(),
-                body: p.body,
-                copy: false,
-            };
-            self.revisions.insert((note, p.part), new);
+        let done = self.pending.take().unwrap();
+        let mut result = json!({
+            "merged": done.merged,
+            "copy": done.copy,
+            "page": done.part,
+            "missing": done.missing,
+            "news": !self.news.is_empty(),
+        });
+        match task {
+            Some(Task::Delete) => {
+                self.notes[key.0].pages.clear();
+                self.drafts.retain(|(note, _), _| *note != key.0);
+                result["note"] = self.entry(key.0);
+            }
+            Some(Task::Remove(page)) => drop(self.drafts.remove(&(key.0, page))),
+            _ => {}
         }
-        let news = !self.news.is_empty();
-        let mut result = json!({"merged": merged, "copy": copy, "page": part, "news": news});
-        if let Some(manifest) = manifest {
-            let index = self.place(note);
+        if let Some(manifest) = done.manifest {
+            let index = self.place(done.note);
             self.notes[index].take(&manifest);
             result["note"] = self.entry(index);
         }
-        if copy {
+        if done.copy {
             self.drafts.remove(&key);
-        } else if let Some(d) = self.drafts.get_mut(&key) {
-            if merged {
+        } else if let Some((d, saved)) = self.drafts.get_mut(&key).zip(done.saved) {
+            if done.merged {
                 d.undo.clear();
                 d.redo.clear();
             }
-            (d.rev, d.seq, d.lost) = (rev, seq, false);
+            (d.rev, d.seq, d.lost) = (done.rev, seq, false);
             d.local = saved.clone();
             d.base = saved;
         }

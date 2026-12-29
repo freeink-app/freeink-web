@@ -126,11 +126,11 @@ onmessage = async ({ data }) => {
       postMessage({ stale: reason(error) });
     }
   } else if (data.save) {
-    const { index, page, create } = data.save;
+    const { index, page, task } = data.save;
     try {
       const now = Date.now();
       const saved = JSON.parse(
-        reader.save(index, page, create, data.other, now),
+        reader.save(index, page, task && JSON.stringify(task), data.other, now),
       );
       postMessage({ saved });
       if (saved.news) news();
@@ -145,6 +145,12 @@ onmessage = async ({ data }) => {
       postMessage({ edited: { index, page, history, refresh } });
     } catch (error) {
       postMessage({ failed: reason(error) });
+    }
+  } else if (data.listDeleted) {
+    try {
+      postMessage({ deleted: JSON.parse(reader.deleted()) });
+    } catch {
+      postMessage({ deleted: null });
     }
   } else if (data.giveUp) reader.give_up(data.giveUp.index, data.giveUp.page);
   else draw(data);

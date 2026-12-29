@@ -31,6 +31,10 @@ One round of the same load with nine tabs, `node tests/load.mjs 1`: 9 saves, 9 m
 
 One tab with six rounds of a long note, the PDF and a short note peaked at 1,343 MiB, against 1,326 MiB for the version before stage 4. The cloud module grew from 747,251 to 790,369 bytes. Chrome 159, Firefox 162.0.1 and WebKit 27.2 passed the reader test with FreeInk 1.33.0 and zero different RGBA bytes. Axe-core 4.14.1 found nothing in the three snapshots of the proxy rehearsal. Screenshots in both languages, light and dark, were checked at 1280, 1180, 820 and 390 px. The new dialogs and failure messages were not scanned with axe.
 
+### After stage 5
+
+`tests/manage.test.mjs` passed on Chrome 159, Firefox 162.0.1 and WebKit 27.2. It checks each change with the desktop's own sync and library code, two deletions that another device overtook, a deletion whose answer got lost, and restoring a note with a 50 MiB PDF. Screenshots of the menus and some dialogs were checked in English light at 1280 px and in Vietnamese at 820 px dark and 390 px light. Axe-core 4.14.1 first found rows covered by the button for deleted notes, which was fixed, and then nothing in the list, a page, both menus and four dialogs (new note, folder, delete page, deleted notes), in English light at 1280 px and Vietnamese dark at 320 px. The dialogs for renaming, paper, moving a page and deleting a note were not scanned. Load and memory were not measured again.
+
 ## Compatibility and accessibility
 
 - Chrome 159 and Edge 156.0.4314.58 on macOS ran the full synthetic reader and writing tests, including simultaneous tabs, native concurrent revisions, lost acknowledgement, an expired-session response, wrong account rejection, retry, sign-out and reload. Chromium 158.0.8127.18 and 161.0.8219.4 also passed on this Mac with Playwright 1.65 and 1.66.1 respectively.
