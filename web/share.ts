@@ -11,7 +11,7 @@ type Link = {
   until: number;
   address: string;
 };
-export type Links = { days: number[]; all: Link[] };
+type Links = { days: number[]; all: Link[] };
 
 const one = el("share") as HTMLDialogElement,
   every = el("links") as HTMLDialogElement,

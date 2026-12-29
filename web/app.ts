@@ -1,5 +1,5 @@
 import * as covers from "./covers.js";
-import { button, copyText, el, label, root, t, translate } from "./dom.js";
+import { button, copyText, el, label, root, translate } from "./dom.js";
 import { connect, disconnect, isOn, post, prepare } from "./link.js";
 import * as list from "./list.js";
 import * as manage from "./manage.js";
