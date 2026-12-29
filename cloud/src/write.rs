@@ -1,9 +1,9 @@
 use super::manage::{CHANGED, Task};
 use super::*;
-use freeink_core::{Item, LANDSCAPE_H, PageTemplate, erase_items, item_bounds};
+use freeink_core::{LANDSCAPE_H, PageTemplate, erase_items, item_bounds};
 use freeink_sync::{
     merge,
-    wire::{Hash, Push, PushPart},
+    wire::{Push, PushPart},
 };
 use std::{collections::VecDeque, sync::Arc};
 
@@ -26,7 +26,6 @@ pub(super) struct Draft {
     redo: Vec<Change>,
 }
 pub(super) enum Change {
-    Stroke(Value),
     Mask(Value, Vec<usize>),
     /// Their places, what was there, or `null` if nothing was, and what comes instead.
     Items(Vec<(usize, Value, Vec<Value>)>),
@@ -53,7 +52,7 @@ fn is_low(items: &[Value]) -> Result<bool, Error> {
     };
     for item in items {
         // Something unknown may lie anywhere.
-        let Ok(item) = serde_json::from_value::<Item>(item.clone()) else {
+        let Ok(item) = objects::read_item(item) else {
             return Ok(true);
         };
         let bounds = item_bounds(&item, &|text, width, size, _| height(text, width, size));
@@ -77,13 +76,6 @@ impl Change {
         let items = doc["items"].as_array_mut().unwrap();
         match self {
             Self::Paper(..) => {}
-            Self::Stroke(s) => {
-                if forward {
-                    items.push(s.clone())
-                } else {
-                    items.pop();
-                }
-            }
             Self::Items(all) if forward => {
                 for (i, before, after) in all.iter().rev() {
                     let old = usize::from(!before.is_null());
@@ -162,7 +154,7 @@ impl Draft {
                 }
             } else if value["kind"].is_string() {
                 value["id"] = json!(Uuid::new_v4());
-                Change::Stroke(value)
+                Change::Items(vec![(items.len(), Value::Null, vec![value])])
             } else {
                 let mask = serde_json::from_value(value.clone()).map_err(|_| invalid())?;
                 let mut indices = vec![];
@@ -172,9 +164,7 @@ impl Draft {
                     .filter(|(_, v)| v["kind"] == "stroke")
                     .map(|(i, v)| {
                         indices.push(i);
-                        serde_json::from_value::<Item>(v.clone())
-                            .map(Arc::new)
-                            .map_err(|_| invalid())
+                        objects::read_item(v).map(Arc::new).map_err(|_| invalid())
                     })
                     .collect::<Result<Vec<_>, _>>()?;
                 let (after, changed) =

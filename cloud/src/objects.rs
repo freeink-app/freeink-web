@@ -3,10 +3,10 @@
 use super::write::{Change, invalid};
 use super::*;
 use freeink_core::{
-    Item, hit_item, ink_distance, item_bounds, point_in_polygon, split_ink, stretch_item,
+    BoxRect, Face, Item, hit_item, ink_distance, item_bounds, point_in_polygon, split_ink,
+    stretch_item,
 };
 use freeink_sync::content::take_pictures;
-use freeink_sync::wire::Hash;
 use serde::Deserialize;
 
 /// Bytes of pictures that are kept, so that a page is not fetched again for every line on it.
@@ -46,18 +46,18 @@ pub(super) enum Do {
 }
 
 /// `Item::deserialize` is another function, which leaves out the points of a line.
-fn read_item(value: &Value) -> Result<Item, serde_json::Error> {
+pub(super) fn read_item(value: &Value) -> Result<Item, serde_json::Error> {
     <Item as Deserialize>::deserialize(value)
 }
 
 /// Nobody can measure text here, so this is about right for most of it.
-fn height(text: &str, width: f64, size: f64) -> f64 {
+fn height(text: &str, width: f64, size: f64, _: Face) -> f64 {
     let lines = text.split('\n').map(|l| l.chars().count() as f64);
     let lines = lines.map(|n| (n * size * 0.55 / width).ceil().max(1.));
     lines.sum::<f64>() * size * 1.44
 }
-fn bounds(item: &Item) -> freeink_core::BoxRect {
-    item_bounds(item, &|text, width, size, _| height(text, width, size))
+fn bounds(item: &Item) -> BoxRect {
+    item_bounds(item, &height)
 }
 
 /// Works on the JSON, so that what a newer program wrote beside it stays.
@@ -125,7 +125,7 @@ impl Do {
                     if !(w >= 1. && h >= 1. && w <= 10_000. && h <= 10_000.) {
                         return Err(invalid());
                     }
-                    let to = freeink_core::BoxRect { x, y, w, h };
+                    let to = BoxRect { x, y, w, h };
                     let from = bounds(&item);
                     stretch_item(&mut item, from, to);
                     let new = serde_json::to_value(&item).map_err(|_| invalid())?;
@@ -235,11 +235,10 @@ fn strike(items: &[Value], way: &[(f64, f64)]) -> Vec<(usize, Value, Vec<Value>)
             });
         }
     }
-    let tall = |text: &str, width: f64, size: f64, _: freeink_core::Face| height(text, width, size);
     for ((x, y), is_swipe) in steps {
         let hits = |item: &Item| {
             is_near(item, (x, y))
-                && hit_item(item, x, y, &tall)
+                && hit_item(item, x, y, &height)
                 && (!is_swipe || ink_distance(item, x, y).is_none_or(|d| d < 3.))
         };
         let mut found: Option<(usize, usize, f64)> = None;
@@ -380,8 +379,6 @@ impl Reader {
             let item = read_item(v).ok()?;
             (item.id().is_some() && !item.is_locked()).then_some(item)
         });
-        let tall =
-            |text: &str, width: f64, size: f64, _: freeink_core::Face| height(text, width, size);
         let is_in = |item: &Item| match item {
             Item::Stroke { points, .. } => {
                 let inside = points.iter().filter(|p| point_in_polygon(p.x, p.y, &area));
@@ -394,7 +391,7 @@ impl Reader {
         };
         let picked: Vec<Item> = match area[..] {
             [(x, y)] => {
-                let mut hit = known.filter(|item| hit_item(item, x, y, &tall));
+                let mut hit = known.filter(|item| hit_item(item, x, y, &height));
                 hit.next_back().into_iter().collect()
             }
             _ => known.filter(is_in).collect(),
