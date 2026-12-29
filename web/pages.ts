@@ -153,6 +153,7 @@ export function openNote(n: Note) {
   resize();
   view.focus({ preventScroll: true });
 }
+export const pageAt = (number: number) => cards()[number - 1]?.scrollIntoView();
 export function showPage(page: string) {
   cardOf(page)?.scrollIntoView();
   request();

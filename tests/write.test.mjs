@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { launch, open as note, sign, start } from "./start.mjs";
+import { launch, open as note, sign, start, menu } from "./start.mjs";
 
 const { url, tell, stop } = await start();
 const browser = await launch();
@@ -179,7 +179,7 @@ try {
   assert.ok(p95 < 100);
   await other.waitForSelector(canvas);
   await done();
-  await other.click("#logout");
+  await menu(other, "#logout");
   await other.waitForSelector("#enter:enabled");
   await other.close();
   await page.route(
@@ -211,7 +211,7 @@ try {
   assert.ok((await width(480, 280)) > 0);
   await context.setOffline(false);
   await done();
-  await page.click("#logout");
+  await menu(page, "#logout");
   await page.waitForSelector("#enter:enabled");
   await sign(page, url);
   await note(page, "Scratch");
@@ -226,7 +226,7 @@ try {
   await note(page, "Scratch");
   await shows(480, 350);
   await page.waitForSelector("#message[data-t=waiting]");
-  await page.click("#logout");
+  await menu(page, "#logout");
   await page.waitForSelector("#enter:enabled");
   assert.deepEqual(problems, []);
 } finally {

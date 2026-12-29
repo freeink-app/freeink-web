@@ -47,3 +47,9 @@ export async function sign(page, url) {
 
 export const open = (page, name) =>
   page.locator("nav button").filter({ hasText: name }).click();
+
+// The buttons of the menu stand in the bar itself while there are only a few.
+export async function menu(page, id) {
+  if (await page.isVisible("#menu-open")) await page.click("#menu-open");
+  await page.click(id);
+}

@@ -50,9 +50,12 @@ export function pen(
   function show() {
     pages.classList.toggle("drawing", !!tool);
     for (const b of buttons)
-      b.setAttribute("aria-pressed", String(b.id === tool));
+      b.setAttribute("aria-pressed", String(b.id === (tool || "hand")));
     const ink = isInk(tool) ? inks[tool] : undefined;
     document.getElementById("ink")!.hidden = !ink;
+    const opener = document.getElementById("ink-open") as HTMLButtonElement;
+    opener.disabled = !ink;
+    opener.style.color = ink?.color ?? "";
     shape.hidden = tool !== "shape";
     for (const b of all("[data-color]"))
       b.setAttribute("aria-pressed", String(b.dataset.color === ink?.color));
@@ -79,11 +82,15 @@ export function pen(
   }
   for (const b of buttons)
     b.onclick = async () => {
-      if (!ready) {
+      if (!ready && b.id !== "hand") {
         await init();
         ready = true;
       }
-      if (enabled()) choose(tool === b.id ? "" : b.id);
+      if (!enabled()) return;
+      choose(b.id === "hand" || tool === b.id ? "" : b.id);
+      // Which shape comes first. With enough room it is in the bar already.
+      if (tool === "shape" && document.getElementById("ink-open")!.offsetWidth)
+        document.getElementById("ink")!.showPopover();
     };
   for (const b of all("[data-color], [data-size]"))
     b.onclick = () => {

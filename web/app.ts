@@ -41,7 +41,7 @@ function speak(language: "en" | "vi") {
 }
 function shade() {
   const name = root.classList.contains("dark") ? "light" : "dark";
-  el("theme").title = el("theme").ariaLabel = t(name);
+  label(el("theme").lastElementChild as HTMLElement, name);
 }
 // The notes, or the sign-in form.
 function show(on: boolean) {
@@ -252,7 +252,9 @@ function begin(notes: list.Note[]) {
   pages.describeAll();
   const mine = session;
   saving.acquire(() => !!mine && mine === session);
-  el("search").focus();
+  // With fingers this would open the keyboard over the list.
+  if (matchMedia("(pointer: fine)").matches) el("search").focus();
+  else document.querySelector<HTMLElement>("nav button")?.focus();
 }
 
 el("visit-again").onclick = visit;
@@ -304,6 +306,27 @@ document.querySelector("nav")!.onclick = (e) => {
   pages.openNote(note);
   saving.forgetFocus();
 };
+el("sidebar").onclick = () => {
+  const hidden = main.classList.toggle("alone");
+  el("sidebar").ariaExpanded = String(!hidden);
+};
+// The keys of the desktop app. Single letters count only where the page and the tools are.
+addEventListener("keydown", (e) => {
+  const from = e.target as Element;
+  if (e.altKey || e.repeat || main.hidden || el("tools").hidden) return;
+  if (document.querySelector("dialog[open]")) return;
+  if (from.closest("input, select, textarea")) return;
+  const letter = e.key.toUpperCase();
+  let to: HTMLElement | null = null;
+  if (e.ctrlKey || e.metaKey) {
+    if (letter === "Z") to = el(e.shiftKey ? "redo" : "undo");
+    else if (letter === "Y") to = el("redo");
+  } else if (/^[A-Z]$/.test(letter) && !from.closest("header, aside"))
+    to = document.querySelector(`[aria-keyshortcuts=${letter}]`);
+  if (!to) return;
+  e.preventDefault();
+  if (to.ariaPressed !== "true") to.click();
+});
 el("back").onclick = () => {
   pages.input.finish();
   main.classList.remove("open");

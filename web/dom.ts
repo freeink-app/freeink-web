@@ -30,6 +30,8 @@ export function translate(language: "en" | "vi") {
     label(node, node.dataset.t as Label);
   for (const node of document.querySelectorAll<HTMLElement>("[data-name]")) {
     node.ariaLabel = t(node.dataset.name as Label);
-    if (node.tagName === "BUTTON") node.title = node.ariaLabel;
+    const key = node.getAttribute("aria-keyshortcuts");
+    if (node.tagName === "BUTTON")
+      node.title = node.ariaLabel + (key ? ` (${key})` : "");
   }
 }

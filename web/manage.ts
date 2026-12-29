@@ -2,7 +2,7 @@
 import { el, label, t } from "./dom.js";
 import { post } from "./link.js";
 import { folderNames, name, selected } from "./list.js";
-import { here } from "./pages.js";
+import { here, pageAt } from "./pages.js";
 import { run, setPaper } from "./saving.js";
 import type { Label } from "./words.js";
 
@@ -12,7 +12,7 @@ const dialog = el("ask") as HTMLDialogElement,
   trash = el("trash") as HTMLDialogElement,
   form = dialog.querySelector("form")!,
   folder = select("folder"),
-  menus = ["note-menu", "page-menu"].map(el);
+  menus = ["note-menu", "page-menu", "app-menu", "ink"].map(el);
 
 type Field = "text" | "name" | "folder" | "new-folder" | "number" | "paper";
 // What is hidden is disabled, too, or the browser would ask for it.
@@ -69,17 +69,22 @@ export function close() {
   for (const menu of menus) menu.hidePopover();
 }
 
+const menuWidth = 240; // as in style.css
 for (const menu of menus) {
   const opener = document.querySelector(`[popovertarget=${menu.id}]`)!;
   menu.addEventListener("beforetoggle", (e) => {
     if ((e as ToggleEvent).newState !== "open") return;
     const r = opener.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - 228)) + "px";
-    if (menu.id === "note-menu") menu.style.top = r.bottom + 4 + "px";
+    // The colors are as wide as they need, in the middle.
+    if (menu.id !== "ink")
+      menu.style.left =
+        Math.max(8, Math.min(r.left, innerWidth - menuWidth - 8)) + "px";
+    if (menu.id !== "page-menu") menu.style.top = r.bottom + 4 + "px";
     else menu.style.bottom = innerHeight - r.top + 4 + "px";
   });
   menu.addEventListener("click", (e) => {
-    if ((e.target as Element).closest("button")) menu.hidePopover();
+    if (menu.id !== "ink" && (e.target as Element).closest("button"))
+      menu.hidePopover();
   });
 }
 
@@ -151,10 +156,21 @@ el("set-paper").onclick = async () => {
   select("paper").value = before.template;
   select("side").value = before.landscape ? "landscape" : "";
 };
+el("go-to").onclick = async () => {
+  const note = selected!,
+    number = input("number");
+  label(el("number-text"), "whichPage");
+  number.max = String(note.pages.length);
+  number.value = here()!.dataset.number!;
+  const asked = ask("goTo", "go", ["number"]);
+  number.select();
+  if ((await asked) && selected === note) pageAt(Number(number.value));
+};
 el("move-page").onclick = async () => {
   const note = selected!,
     id = page!.dataset.page!,
     number = input("number");
+  label(el("number-text"), "newPlace");
   number.max = String(note.pages.length);
   number.value = page!.dataset.number!;
   if (!(await ask("movePage", "move", ["number"]))) return;

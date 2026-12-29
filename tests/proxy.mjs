@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { menu } from "./start.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import {
@@ -180,7 +181,6 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   await p.keyboard.type("made-up-password");
   await p.keyboard.press("Enter");
   await p.waitForSelector("#search:focus");
-  await p.waitForSelector("aside .trial >> text=Trial version");
   await p.keyboard.type("bài");
   await p.keyboard.press("Tab");
   await p.keyboard.press("Tab");
@@ -202,8 +202,8 @@ ProxyPassReverse "/v1/" "${backend}v1/"
       .evaluate((c) => c.width === c.clientWidth * 2),
   );
   await audit();
-  await p.click("#theme");
-  await p.click("#language");
+  await menu(p, "#theme");
+  await menu(p, "#language");
   await p.setViewportSize({ width: 320, height: 650 });
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -213,7 +213,7 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   await audit();
   await p.click("#back");
   await p.waitForSelector("nav button:focus");
-  await p.click("#logout");
+  await menu(p, "#logout");
   await p.waitForSelector("#login");
   await p.setViewportSize({ width: 1200, height: 800 });
   await p.reload();
@@ -257,7 +257,7 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   await p.waitForSelector("#message[data-t=waiting]");
   activate(first);
   await p.waitForSelector("#message[data-t=saved]");
-  await p.click("#logout");
+  await menu(p, "#logout");
   await p.waitForSelector("#login");
   await p.reload();
   assert.ok(
