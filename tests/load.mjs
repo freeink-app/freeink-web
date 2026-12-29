@@ -6,6 +6,8 @@ import { setTimeout as wait } from "node:timers/promises";
 
 const rounds = Number(process.argv[2] ?? 30);
 assert.ok(Number.isInteger(rounds) && rounds >= 1 && rounds <= 30);
+// The server allows 10 sign-ins in a few minutes, and the last check needs one more.
+const tabs = rounds < 10 ? 9 : 10;
 const server = spawn("target/debug/web-demo", {
   stdio: ["ignore", "pipe", "inherit"],
 });
@@ -74,7 +76,7 @@ try {
     samples.login.push(performance.now() - start);
     return p;
   }
-  const pages = await Promise.all(Array.from({ length: 10 }, login));
+  const pages = await Promise.all(Array.from({ length: tabs }, login));
   const begin = performance.now();
   async function open(p, name, metric) {
     const start = performance.now();
@@ -121,18 +123,18 @@ try {
       await p.waitForSelector("#message[data-t=saved]");
       samples.save.push(performance.now() - lifted);
       saves++;
-      if (i === 9 && n % 5 === 0) summary();
+      if (i === tabs - 1 && n % 5 === 0) summary();
     }
   };
   await Promise.all(pages.map(run));
   await wait(Math.max(0, begin + rounds * 60000 - performance.now()));
   for (const p of pages) {
     await p.click("#logout");
-    await p.waitForSelector("form");
+    await p.waitForSelector("#login");
     await p.close();
   }
   const verify = await login();
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < tabs; i++) {
     await open(verify, title(i), "open");
     const count = await verify
       .locator("article:first-child canvas")
@@ -141,18 +143,17 @@ try {
         let hits = 0;
         for (let k = 0; k < n; k++) {
           const data = g.getImageData(190, 348 + 8 * k, 1, 5).data;
-          if (data.some((v, j) => j % 4 === 0 && v < 130 && data[j + 2] > 150))
-            hits++;
+          if (data.some((v, j) => j % 4 === 0 && v < 100)) hits++;
         }
         return hits;
       }, rounds);
     assert.equal(count, rounds);
   }
   await verify.click("#logout");
-  await verify.waitForSelector("form");
+  await verify.waitForSelector("#login");
   console.log(
     "verified",
-    10 * rounds,
+    tabs * rounds,
     "elapsed seconds",
     Math.round((performance.now() - begin) / 1000),
   );

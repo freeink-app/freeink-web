@@ -1,5 +1,8 @@
 import init, { Reader } from "./cloud.js";
 
+// An object has at most 8 MB, which takes 5 minutes at 28 KB/s. A larger file has several.
+const OBJECT_TIME = 300_000,
+  TIME = 60_000;
 let statusCode = 0;
 Object.assign(globalThis, {
   request(
@@ -11,15 +14,11 @@ Object.assign(globalThis, {
     const xhr = new XMLHttpRequest();
     xhr.open(method, path, false);
     xhr.responseType = "arraybuffer";
+    xhr.timeout = path.startsWith("/v1/objects/") ? OBJECT_TIME : TIME;
     if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
     if (body.length && method === "POST")
       xhr.setRequestHeader("Content-Type", "application/json");
-    try {
-      xhr.send(body.length ? body : null);
-    } catch (error) {
-      postMessage({ disconnected: true });
-      throw error;
-    }
+    xhr.send(body.length ? body : null);
     statusCode = xhr.status;
     if (token && statusCode === 401) postMessage({ expired: true });
     return new Uint8Array(xhr.response);
@@ -34,6 +33,8 @@ let current: string | undefined;
 let currentNote: number | undefined;
 let watchdog: number;
 
+const reason = (error: unknown) =>
+  error instanceof Error ? error.message : "refused";
 function broken() {
   clearTimeout(watchdog);
   decoder?.terminate();
@@ -41,75 +42,28 @@ function broken() {
   current = undefined;
   postMessage({ error: "page" });
 }
+const news = () => postMessage({ news: JSON.parse(reader!.refresh()) });
 
-onmessage = async ({ data }) => {
-  if (data.logout) {
-    decoder?.terminate();
-    clearTimeout(watchdog);
+async function signIn(data: { user: string; password: string }) {
+  try {
+    await init();
+    username = data.user;
+    reader = new Reader(username, data.password);
+    data.password = "";
+    postMessage({ session: JSON.parse(reader.session()) });
+    news();
+  } catch (error) {
+    const signedOut = reader ? "list" : reason(error);
     try {
       reader?.logout();
-      postMessage({ ended: true });
     } catch {
-      postMessage({ ended: false });
+      /* The session may already be unavailable. */
     }
-    return;
+    postMessage({ signedOut });
   }
-  if (!reader) {
-    try {
-      await init();
-      username = data.user;
-      reader = new Reader(username, data.password);
-      data.password = "";
-      postMessage({ notes: JSON.parse(reader.list()) });
-    } catch {
-      const error = reader ? "list" : "login";
-      try {
-        reader?.logout();
-      } catch {
-        /* The session may already be unavailable. */
-      }
-      postMessage({ error });
-    }
-    return;
-  }
-  if (data.renew) {
-    try {
-      if (data.user !== username) throw Error();
-      reader.renew(username, data.password);
-      postMessage({ renewed: true });
-    } catch {
-      postMessage({ renewed: false });
-    } finally {
-      data.password = "";
-    }
-    return;
-  }
-  if (data.save) {
-    const { index, page, create } = data.save;
-    try {
-      const saved = JSON.parse(reader.save(index, page, create, Date.now()));
-      postMessage({ saved });
-    } catch {
-      postMessage({ failed: true });
-    }
-    return;
-  }
-  if (data.edit) {
-    const { index, page, command } = data.edit;
-    try {
-      const history = reader.edit(index, page, command);
-      postMessage({
-        edited: true,
-        index,
-        page,
-        history,
-        refresh: !command.includes('"kind":"stroke"'),
-      });
-    } catch {
-      postMessage({ editFailed: true });
-    }
-    return;
-  }
+}
+
+function draw(data: { index: number; page: string; width: number }) {
   try {
     if (current && currentNote !== data.index) {
       decoder?.terminate();
@@ -117,9 +71,9 @@ onmessage = async ({ data }) => {
       current = undefined;
     }
     currentNote = data.index;
-    const doc = reader.open(data.index, data.page);
-    const id = reader.pdf_id();
-    const file = id && current !== id ? reader.pdf_bytes() : undefined;
+    const doc = reader!.open(data.index, data.page);
+    const id = reader!.pdf_id();
+    const file = id && current !== id ? reader!.pdf_bytes() : undefined;
     if (!decoder) {
       decoder = new Worker("./render.js", { type: "module" });
       decoder.onerror = broken;
@@ -138,7 +92,60 @@ onmessage = async ({ data }) => {
       { doc, file, width: data.width },
       file ? [file.buffer] : [],
     );
-  } catch {
+  } catch (error) {
+    if (reason(error) === "offline") postMessage({ failed: "offline" });
     broken();
   }
+}
+
+onmessage = async ({ data }) => {
+  if (data.logout) {
+    decoder?.terminate();
+    clearTimeout(watchdog);
+    let ended = true;
+    try {
+      reader?.logout();
+    } catch {
+      ended = false;
+    }
+    postMessage({ ended });
+  } else if (!reader) await signIn(data);
+  else if (data.renew) {
+    try {
+      if (data.user !== username) throw Error("wrong");
+      reader.renew(username, data.password);
+      postMessage({ session: JSON.parse(reader.session()), renewed: true });
+    } catch (error) {
+      postMessage({ refused: reason(error) });
+    }
+    data.password = "";
+  } else if (data.refresh) {
+    try {
+      news();
+    } catch (error) {
+      postMessage({ stale: reason(error) });
+    }
+  } else if (data.save) {
+    const { index, page, create } = data.save;
+    try {
+      const now = Date.now();
+      const saved = JSON.parse(
+        reader.save(index, page, create, data.other, now),
+      );
+      postMessage({ saved });
+      if (saved.news) news();
+    } catch (error) {
+      postMessage({ failed: reason(error) });
+    }
+  } else if (data.edit) {
+    const { index, page, command } = data.edit;
+    try {
+      const history = reader.edit(index, page, command);
+      const refresh = !command.includes('"kind":"stroke"');
+      postMessage({ edited: { index, page, history, refresh } });
+    } catch (error) {
+      postMessage({ failed: reason(error) });
+    }
+  } else if (data.giveUp) reader.give_up(data.giveUp.index, data.giveUp.page);
+  else draw(data);
 };

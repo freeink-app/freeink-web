@@ -9,13 +9,45 @@
   </head>
   <body>
     <header>
-      <strong>FreeInk</strong><button id="language"></button
-      ><button id="theme"></button
-      ><button id="logout" hidden data-t="exit"></button>
+      <svg id="logo" viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="13" />
+        <g transform="translate(5 5) scale(.75)">
+          <path d="M11 28.5 27.9 11.7a3.6 3.6 0 0 1 5.1 5.1L16.1 33.5 8 35z" />
+          <path d="m23 17 5 5M11 28.5l5 5M7.5 36.5h25" />
+        </g>
+      </svg>
+      <strong>FreeInk</strong>
+      <button id="back">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m15 5-7 7 7 7" /></svg
+        ><span data-t="notes"></span>
+      </button>
+      <h1 id="note-title" hidden></h1>
+      <div id="sync">
+        <span id="message" role="status"></span>
+        <button hidden id="retry" data-t="retry"></button>
+        <button hidden id="give-up" data-t="giveUp"></button>
+      </div>
+      <button id="language">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M4 12h16M12 4c-5 5-5 11 0 16M12 4c5 5 5 11 0 16" /></svg
+        ><span></span>
+      </button>
+      <button id="theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="full" d="M12 4a8 8 0 0 0 0 16z" />
+        </svg>
+      </button>
+      <button id="logout" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 4H4v16h6M9 12h11M16 8l4 4-4 4" /></svg
+        ><span data-t="exit"></span>
+      </button>
     </header>
-    <form autocomplete="off" aria-labelledby="login-title">
+    <form id="login" autocomplete="off" aria-labelledby="login-title">
       <h1 id="login-title">FreeInk Cloud</h1>
-      <p data-t="trust"></p>
       <label
         ><span data-t="user"></span
         ><input
@@ -29,41 +61,114 @@
         ><span data-t="password"></span
         ><input id="password" required type="password" autocomplete="off"
       /></label>
-      <button id="enter" data-t="enter"></button>
+      <p id="login-state" role="status"></p>
+      <button id="enter" class="primary" data-t="enter"></button>
+      <p class="muted" data-t="trust"></p>
     </form>
-    <div role="status" id="status"></div>
-    <div id="sync" role="status">
-      <span id="message"></span
-      ><button hidden id="retry" data-t="retry"></button>
-    </div>
     <main hidden>
       <aside>
-        <button id="create" disabled data-t="create"></button>
-        <input type="search" id="search" />
-        <select id="folders"></select>
-        <p id="count"></p>
-        <nav></nav>
+        <button id="create" class="primary" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" /></svg
+          ><span data-t="create"></span>
+        </button>
+        <input type="search" id="search" data-name="search" />
+        <select id="folders" data-name="folders"></select>
+        <p class="muted"><b data-t="notes"></b><span id="count"></span></p>
+        <nav data-name="notes"></nav>
       </aside>
       <section aria-labelledby="note-title">
-        <div class="bar">
-          <button id="back" data-t="notes"></button>
-          <h1 id="note-title"></h1>
-          <button id="less">−</button><output>100%</output
-          ><button id="more">+</button>
+        <div id="tools" role="group" data-name="tools" hidden>
+          <button data-tool id="pen">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m3 21 3-12 8-4 5 5-4 8zl7-7M14 5l3-3 5 5-3 3" />
+              <circle cx="11" cy="13" r="2" /></svg
+            ><span data-t="pen"></span>
+          </button>
+          <button data-tool id="highlighter">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 2 5 12l7 7L22 9M7 14l-4 4h5l2-1M2 21h14" /></svg
+            ><span data-t="highlighter"></span>
+          </button>
+          <button data-tool id="eraser">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m7 20-5-5L14 3l7 7-10 10zM7 10l7 7M11 20h11" /></svg
+            ><span data-t="eraser"></span>
+          </button>
+          <button id="undo">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 3 4 8l5 5M4 8h10l4 1 2 3v4l-2 3-3 1H9" /></svg
+            ><span data-t="undo"></span>
+          </button>
+          <button id="redo">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 3 5 5-5 5M20 8H10L6 9l-2 3v4l2 3 3 1h6" /></svg
+            ><span data-t="redo"></span>
+          </button>
+          <div id="ink" role="group" data-name="ink" hidden>
+            <button data-color="#262e3a" data-name="black"></button>
+            <button data-color="#db464c" data-name="red"></button>
+            <button data-color="#f0a829" data-name="orange"></button>
+            <button data-color="#49b976" data-name="green"></button>
+            <button data-color="#397cda" data-name="blue"></button>
+            <i></i>
+            <button data-size="0" data-name="thin"></button>
+            <button data-size="1" data-name="medium"></button>
+            <button data-size="2" data-name="thick"></button>
+          </div>
         </div>
-        <div class="bar" id="tools" role="group" hidden>
-          <button data-tool id="pen" data-t="pen"></button>
-          <button data-tool id="highlighter" data-t="highlighter"></button>
-          <button data-tool id="eraser" data-t="eraser"></button>
-          <button id="undo" data-t="undo"></button>
-          <button id="redo" data-t="redo"></button>
-          <button id="append" data-t="append"></button>
-        </div>
-        <div id="scroll" role="region" tabindex="0">
+        <div id="scroll" role="region" tabindex="0" data-name="scroll">
           <p id="hint"></p>
           <div id="pages"></div>
         </div>
+        <footer>
+          <span
+            ><span data-t="pageNumber"></span> <span id="place"></span
+          ></span>
+          <button id="append">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" /></svg
+            ><span data-t="append"></span>
+          </button>
+          <button id="less" data-name="less">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h14" />
+            </svg>
+          </button>
+          <output>100%</output>
+          <button id="more" data-name="more">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        </footer>
       </section>
     </main>
+    <div id="notice">
+      <span id="status" role="status"></span>
+      <button id="dismiss" data-t="close"></button>
+    </div>
+    <dialog id="new" aria-labelledby="new-title">
+      <form autocomplete="off">
+        <h2 id="new-title" data-t="create"></h2>
+        <label
+          ><span data-t="title"></span
+          ><input id="name" required maxlength="200"
+        /></label>
+        <p class="actions">
+          <button type="button" id="cancel" data-t="cancel"></button>
+          <button class="primary" data-t="make"></button>
+        </p>
+      </form>
+    </dialog>
+    <dialog id="lose" aria-labelledby="lose-title" aria-describedby="lose-text">
+      <h2 id="lose-title" data-t="loseTitle"></h2>
+      <p id="lose-text" data-t="loseText"></p>
+      <ul id="lost"></ul>
+      <p class="actions">
+        <button id="keep" autofocus data-t="keep"></button>
+        <button id="lose-now" class="danger" data-t="lose"></button>
+      </p>
+    </dialog>
   </body>
 </html>

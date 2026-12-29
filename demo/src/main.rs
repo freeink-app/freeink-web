@@ -1,4 +1,6 @@
 //! Local test harness. Only the disposable account accepts edits.
+mod elsewhere;
+
 use axum::{
     extract::Request,
     http::{Method, StatusCode, header},
@@ -34,7 +36,8 @@ fn fixture() -> Value {
     })
 }
 
-fn seed(cloud: &Arc<Cloud>) {
+/// Returns what another device wrote after the browser has read the originals.
+fn seed(cloud: &Cloud) -> Vec<Push> {
     let mut concurrent = vec![];
     let account = Key::random();
     let (kdf, password) = password_lock("made-up-password", &account).unwrap();
@@ -164,7 +167,7 @@ fn seed(cloud: &Arc<Cloud>) {
                     "cornell",
                     "darksquares",
                 ][i % 12];
-                doc = json!({"id":part,"template":paper,"landscape":i==1,"items":[
+                doc = json!({"template":paper,"landscape":i==1,"items":[
                 {"kind":"text","id":"t","x":80,"y":80,"text":format!("Tiếng Việt – Bài tập {}",i+1),"size":30,"color":if i%12==4||i%12==11{"#ffffff"}else{"#1556ba"}},
                 {"kind":"shape","id":"s","shape":"rect","x":110,"y":200,"x2":300,"y2":310,"color":"#1556ba"},
                 {"kind":"image","id":"i","src":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","x":350,"y":200,"w":64,"h":64}
@@ -216,24 +219,7 @@ fn seed(cloud: &Arc<Cloud>) {
         push.seen = position.seq;
         position.seq = cloud.push(&caller, &push).unwrap().seq;
     }
-    if std::env::args().nth(1).as_deref() == Some("--test") {
-        let server = cloud.clone();
-        std::thread::spawn(move || {
-            // Simulate desktop revisions after the browser has already read the originals.
-            for line in std::io::stdin().lines() {
-                match line.unwrap().as_str() {
-                    "changes" => {
-                        for push in &mut concurrent {
-                            push.seen = position.seq;
-                            position.seq = server.push(&caller, push).unwrap().seq;
-                        }
-                    }
-                    other => panic!("{other}"),
-                }
-                println!("ready");
-            }
-        });
-    }
+    concurrent
 }
 
 fn pdf_fixture() -> Vec<u8> {
@@ -264,7 +250,11 @@ async fn restrict(req: Request, next: Next) -> Response {
     let login = req.method() == Method::POST && matches!(path, "/v1/kdf" | "/v1/sessions");
     if req.method() != Method::GET
         && !login
-        && !(req.method() == Method::POST && path == "/v1/push")
+        && !(req.method() == Method::POST
+            && matches!(
+                path,
+                "/v1/push" | "/v1/objects/missing" | "/v1/revisions/unknown"
+            ))
         && !(req.method() == Method::PUT && path.starts_with("/v1/objects/"))
         && !(req.method() == Method::DELETE && path.starts_with("/v1/sessions/"))
     {
@@ -299,14 +289,19 @@ async fn main() {
     })
     .unwrap();
     let cloud = Arc::new(Cloud::open(config).unwrap());
-    seed(&cloud);
-    let mut app = http::app(cloud);
+    let concurrent = seed(&cloud);
+    let mut app = http::app(cloud.clone());
     for name in [
         "index.html",
         "style.css",
         "NotoSans-LICENSE",
         "app.js",
+        "dom.js",
+        "link.js",
+        "list.js",
+        "pages.js",
         "pen.js",
+        "saving.js",
         "words.js",
         "worker.js",
         "render.js",
@@ -334,7 +329,13 @@ async fn main() {
         );
     }
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    println!("http://{}/", listener.local_addr().unwrap());
+    let address = listener.local_addr().unwrap();
+    println!("http://{address}/");
+    if std::env::args().nth(1).as_deref() == Some("--test") {
+        let thread = std::thread::spawn(move || elsewhere::listen(&cloud, address, concurrent));
+        // Otherwise the test would wait for the answer.
+        std::thread::spawn(|| thread.join().map_err(|_| std::process::exit(1)));
+    }
     let app = app
         .layer(middleware::from_fn(restrict))
         .into_make_service_with_connect_info::<SocketAddr>();

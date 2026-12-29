@@ -1,9 +1,14 @@
 //! Online protocol 1 client. All secrets stay in the network worker.
+mod news;
 mod write;
+use freeink_sync::Error;
 use freeink_sync::api::{Api, Http, Request};
-use freeink_sync::content::Part;
-use freeink_sync::crypto::Key;
-use freeink_sync::wire::{MANIFEST, PROTOCOL, Revision};
+use freeink_sync::content::{Part, put_pictures};
+use freeink_sync::crypto::{Key, PIECE};
+use freeink_sync::files::FileRef;
+use freeink_sync::wire::{MANIFEST, PROTOCOL, Problem, Revision};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 use wasm_bindgen::prelude::*;
 
@@ -25,26 +30,59 @@ impl Http for Net {
     }
 }
 
+/// The place of a note in `Reader::notes`, which never changes, and the id of a page.
+type Page = (usize, Uuid);
+
+struct Note {
+    id: Uuid,
+    title: String,
+    folder: Option<String>,
+    word: bool,
+    /// Empty if it was deleted, or cannot be read here.
+    pages: Vec<Uuid>,
+    unreadable: bool,
+}
+
 #[wasm_bindgen]
 pub struct Reader {
-    era: Uuid,
-    drafts: std::collections::HashMap<(usize, usize), write::Draft>,
-    pending: Option<write::Upload>,
     api: Api<Net>,
     key: Key,
-    revisions: std::collections::BTreeMap<(Uuid, Uuid), Revision>,
-    notes: Vec<(Uuid, Vec<Uuid>)>,
-    pdf: Option<freeink_sync::files::FileRef>,
+    session: i64,
+    era: Uuid,
+    seq: u64,
+    revisions: BTreeMap<(Uuid, Uuid), Revision>,
+    /// The last content of deleted pages. Somebody may be writing on one.
+    gone: BTreeMap<(Uuid, Uuid), Revision>,
+    notes: Vec<Note>,
+    news: news::News,
+    drafts: HashMap<Page, write::Draft>,
+    pending: Option<write::Upload>,
+    pdf: Option<FileRef>,
 }
-use freeink_sync::{Error, content::put_pictures, crypto::PIECE, files::FileRef, wire::Digest};
-use serde_json::json;
+
+const TOO_LARGE: &str = "page size";
+
+/// What went wrong, as a word for `failures` in web/saving.ts.
+fn code(e: Error) -> JsError {
+    use Problem::*;
+    JsError::new(match e {
+        Error::Offline(_) => "offline",
+        Error::Refused(SignIn, ..) => "wrong",
+        Error::Refused(TooManyRequests | Internal | Conflict, ..) => "busy",
+        Error::Refused(QuotaExceeded, ..) => "full",
+        Error::Refused(TooLarge, ..) | Error::Damaged(TOO_LARGE) => "large",
+        Error::Refused(UpdateRequired, ..) | Error::TooNew => "update",
+        Error::Library(_) => "gone",
+        _ => "refused",
+    })
+}
 
 // Use the same bound on upload so a saved revision remains readable here.
 const MAX_BODY_OBJECTS: usize = (16 * 1024 * 1024usize).div_ceil(PIECE);
 
 fn read(api: &mut Api<Net>, key: &Key, r: &Revision) -> Result<Part, Error> {
     if r.body.is_empty() || r.body.len() > MAX_BODY_OBJECTS {
-        return Err(Error::Damaged("page size"));
+        return Err(Error::Damaged(TOO_LARGE));
     }
     let objects = r
         .body
@@ -84,19 +122,25 @@ impl Reader {
     #[wasm_bindgen(constructor)]
     pub fn new(user: &str, password: &str) -> Result<Reader, JsError> {
         let mut api = Api::new(Net, None);
-        let [min, max] = api.server()?.protocol;
+        let [min, max] = api.server().map_err(code)?.protocol;
         if !(min..=max).contains(&PROTOCOL) {
-            return Err(JsError::new("Version"));
+            return Err(code(Error::TooNew));
         }
-        let access = api.sign_in(user, password, "FreeInk Web")?;
+        let access = api.sign_in(user, password, "FreeInk Web").map_err(code)?;
+        let sessions = api.account().map_err(code)?.sessions;
+        let session = sessions.into_iter().find(|s| s.current);
         Ok(Self {
-            era: Uuid::nil(),
-            drafts: Default::default(),
-            pending: None,
             api,
             key: access.key,
+            session: session.ok_or_else(|| JsError::new("refused"))?.id,
+            era: Uuid::nil(),
+            seq: 0,
             revisions: Default::default(),
+            gone: Default::default(),
             notes: vec![],
+            news: Default::default(),
+            drafts: Default::default(),
+            pending: None,
             pdf: None,
         })
     }
@@ -105,84 +149,24 @@ impl Reader {
         let mut fresh = Self::new(user, password)?;
         if self.key != fresh.key {
             let _ = fresh.logout();
-            return Err(JsError::new("Account changed"));
+            return Err(JsError::new("wrong"));
         }
-        self.api = fresh.api;
+        (self.api, self.session) = (fresh.api, fresh.session);
         Ok(())
+    }
+    /// For the window, which can still end the session while this worker is being closed.
+    pub fn session(&self) -> String {
+        json!({"id": self.session, "token": self.api.token}).to_string()
     }
     pub fn logout(&mut self) -> Result<(), JsError> {
-        let session = self
-            .api
-            .account()?
-            .sessions
-            .into_iter()
-            .find(|s| s.current)
-            .ok_or_else(|| JsError::new("Session"))?;
-        self.api.end_session(session.id)?;
-        Ok(())
+        self.api.end_session(self.session).map_err(code)
     }
-    pub fn list(&mut self) -> Result<String, JsError> {
-        let mut after = 0;
-        let mut era = None;
-        loop {
-            let changes = self.api.changes(after)?;
-            if era.replace(changes.era).is_some_and(|v| v != changes.era)
-                || (changes.more && changes.seq <= after)
-            {
-                return Err(JsError::new("Changed"));
-            }
-            for r in changes.parts {
-                if self.revisions.len() >= 100_000 {
-                    return Err(JsError::new("Library too large"));
-                }
-                self.revisions.insert((r.note, r.part), r);
-            }
-            if !changes.more {
-                let mut digest = Digest::default();
-                for r in self.revisions.values() {
-                    digest.flip(r.rev)
-                }
-                if digest != changes.digest {
-                    return Err(JsError::new("Incomplete"));
-                }
-                self.era = changes.era;
-                break;
-            }
-            after = changes.seq;
-        }
-        let mut list = vec![];
-        for r in self
-            .revisions
-            .values()
-            .filter(|r| r.part == MANIFEST && !r.body.is_empty())
-        {
-            let entry = read(&mut self.api, &self.key, r).ok().and_then(|part| {
-                let doc = part.doc;
-                let pages: Vec<Uuid> = serde_json::from_value(doc["pages"].clone()).ok()?;
-                let title = doc["title"].as_str()?;
-                if !(1..=2000).contains(&pages.len()) {
-                    return None;
-                }
-                let index = self.notes.len();
-                self.notes.push((r.note, pages));
-                Some(json!({
-                    "index": index,
-                    "title": title,
-                    "folder": doc["folder"].as_str(),
-                    "count": self.notes[index].1.len(),
-                    "word": !doc["word"].is_null()
-                }))
-            });
-            list.push(entry);
-        }
-        Ok(serde_json::to_string(&list)?)
-    }
-    pub fn open(&mut self, index: usize, page: usize) -> Result<String, JsError> {
+    pub fn open(&mut self, index: usize, page: &str) -> Result<String, JsError> {
         let bad = || JsError::new("Missing");
-        let mut part = if let Some(d) = self.drafts.get(&(index, page)) {
-            d.local.clone()
-        } else {
-            self.original(index, page)?
+        let key = (index, page.parse()?);
+        let mut part = match self.drafts.get(&key) {
+            Some(draft) => draft.local.clone(),
+            None => self.original(key).map_err(code)?.0,
         };
         let mut left = 32 * 1024 * 1024u64;
         put_pictures(&mut part.doc, |id| {
@@ -191,7 +175,8 @@ impl Reader {
                 .checked_sub(picture.size)
                 .ok_or(Error::Damaged("picture size"))?;
             file(&mut self.api, picture)
-        })?;
+        })
+        .map_err(code)?;
         self.pdf = if part.doc["pdf"].is_null() {
             None
         } else {
@@ -207,9 +192,7 @@ impl Reader {
             .map(ToString::to_string)
     }
     pub fn pdf_bytes(&mut self) -> Result<Vec<u8>, JsError> {
-        Ok(file(
-            &mut self.api,
-            self.pdf.as_ref().ok_or_else(|| JsError::new("PDF"))?,
-        )?)
+        let pdf = self.pdf.as_ref().ok_or_else(|| JsError::new("PDF"))?;
+        file(&mut self.api, pdf).map_err(code)
     }
 }

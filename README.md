@@ -16,17 +16,17 @@ npm ci --ignore-scripts
 | Command | Result |
 | --- | --- |
 | `npm run build` | Build the native fixture server and both Wasm modules, then compile TypeScript into dist |
-| `npm test` | Build and run the browser test in a fresh Chrome profile |
+| `npm test` | Build and run the browser tests in fresh Chrome profiles, each file with a server of its own |
 | `npm start` | Build and print a temporary loopback URL. Stop with Ctrl+C |
-| `npm run test:load` | Run ten disposable Chrome sessions for 30 minutes and verify all marks after login |
+| `npm run test:load` | Run ten disposable Chrome sessions for 30 minutes and verify all marks after login. `node tests/load.mjs 1` takes one minute with nine |
 | `npm run test:proxy` | Rehearse a local Apache upgrade and rollback with keyboard and throttled CPU checks |
 | `npm run lint` | Check Rust formatting, Clippy and web formatting |
 
-Wait for the printed address while the server seeds 200 notes. Open it on the same machine and sign in as `demo` with `made-up-password`. Filter by School and search for **Bài tập**. Scroll through its 200 pages, change zoom and try the PDF, Word and Unknown entries. Switch language and theme. Sign out before closing the tab to revoke the session. Restart to discard the test database.
+Wait for the printed address while the server seeds 200 notes. Open it on the same machine and sign in as `demo` with `made-up-password`. Filter by School and search for **Bài tập**. Scroll through its 200 pages, change zoom and try the PDF, Word and Unknown entries. Switch language and theme. Closing the tab also ends its session. Restart to discard the test database.
 
-Choose **New note**, enter a title, then select **Pen**, **Highlighter** or **Eraser**. Use a mouse, pen or finger. Select the active tool again to go back to scrolling. Erasing affects ink only. Undo and redo apply to the last page you edited in the open note. **+ Page** adds ruled paper.
+Choose **New note**, enter a title, then select **Pen**, **Highlighter** or **Eraser**. Pen and highlighter have five colors and three widths. Use a mouse, pen or finger. Once a pen has touched the page, fingers only scroll and zoom. Without a pen, select the active tool again to go back to scrolling. Erasing affects ink only. Undo and redo apply to the last page you edited in the open note. **Add page** adds ruled paper. Changes from other devices appear when you open a note, come back to the tab, or within a minute.
 
-Wait for **Saved** before leaving. One signed-in tab can write per origin and browser profile. Close other writing tabs and sign in again to take over. A failed save pauses input. Leave the tab open, reconnect and use **Retry** if needed. Unsent work lives only in memory. Closing or killing the tab can lose it. The local server discards everything at shutdown.
+Wait for **Saved** before leaving. One signed-in tab can write per origin and browser profile. Close other writing tabs and sign in again to take over. A failed save pauses input and says why. Without a connection FreeInk tries again by itself. **Give up unsaved changes…** lists what would be lost and asks first. Unsent work lives only in memory. Closing or killing the tab can lose it. The local server discards everything at shutdown.
 
 For physical pen diagnostics use the stage-0 branch in a separate checkout. Repeat the same tests here, checking pressure, fast curves, palm rejection, side button, eraser and input lag.
 

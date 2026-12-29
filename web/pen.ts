@@ -10,23 +10,58 @@ Object.assign(globalThis, {
     );
   },
 });
+// The medium width is the one that a new desktop app has.
+const widths = { pen: [1.5, 3, 6], highlighter: [2, 4, 8] };
+const inks = {
+  pen: { color: "#262e3a", size: 1 },
+  highlighter: { color: "#f0a829", size: 1 },
+};
+const isInk = (tool: string): tool is keyof typeof inks => tool in inks;
+
 export function pen(
   pages: HTMLElement,
   enabled: () => boolean,
-  commit: (card: HTMLElement, command: string) => void,
+  commit: (card: HTMLElement, command?: string) => void,
 ) {
   let tool = "",
     ready = false,
-    ignoreUntil = 0;
+    // Once there is a pen, fingers and palms never draw.
+    hasPen = false,
+    penIsNear = false,
+    penIsDown = false,
+    quietUntil = 0;
   let end: (() => void) | undefined;
-  let touch: number | undefined;
-  let abandonTouch: (() => void) | undefined;
-  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-tool]");
-  function choose(name: string) {
-    tool = name;
+  let abandonTouch: ((all: boolean) => void) | undefined;
+  const all = <T extends HTMLElement>(what: string) =>
+    document.querySelectorAll<T>(what);
+  const buttons = all<HTMLButtonElement>("[data-tool]");
+  function show() {
     pages.classList.toggle("drawing", !!tool);
     for (const b of buttons)
       b.setAttribute("aria-pressed", String(b.id === tool));
+    const ink = isInk(tool) ? inks[tool] : undefined;
+    document.getElementById("ink")!.hidden = !ink;
+    for (const b of all("[data-color]"))
+      b.setAttribute("aria-pressed", String(b.dataset.color === ink?.color));
+    for (const b of all("[data-size]"))
+      b.setAttribute(
+        "aria-pressed",
+        String(Number(b.dataset.size) === ink?.size),
+      );
+  }
+  // `touch-action` cannot tell a pen from a finger, so it changes when a pen comes near.
+  function touches() {
+    const quiet = penIsNear || penIsDown || performance.now() < quietUntil;
+    pages.classList.toggle("fingers-scroll", hasPen && !quiet);
+  }
+  pages.onpointerenter = pages.onpointerleave = (e) => {
+    if (e.pointerType !== "pen") return;
+    penIsNear = e.type === "pointerenter";
+    touches();
+  };
+  function choose(name: string) {
+    tool = name;
+    show();
   }
   for (const b of buttons)
     b.onclick = async () => {
@@ -36,6 +71,22 @@ export function pen(
       }
       if (enabled()) choose(tool === b.id ? "" : b.id);
     };
+  for (const b of all("[data-color], [data-size]"))
+    b.onclick = () => {
+      if (!isInk(tool)) return;
+      if (b.dataset.color) inks[tool].color = b.dataset.color;
+      else inks[tool].size = Number(b.dataset.size);
+      show();
+    };
+  // A pen that cannot be felt before it lands, and the palm beside it, must not scroll either.
+  pages.addEventListener(
+    "touchstart",
+    (e) => {
+      if (tool && hasPen && (penIsDown || performance.now() < quietUntil))
+        e.preventDefault();
+    },
+    { passive: false },
+  );
   pages.oncontextmenu = (e) => {
     if (tool) e.preventDefault();
   };
@@ -44,14 +95,18 @@ export function pen(
     if (!tool || !enabled() || !(canvas instanceof HTMLCanvasElement)) return;
     const isPen = e.pointerType === "pen",
       finger = e.pointerType === "touch";
-    if (finger && (performance.now() < ignoreUntil || !e.isPrimary)) {
-      if (touch !== undefined) abandonTouch?.();
+    if (isPen) {
+      abandonTouch?.(true);
+      hasPen = true;
+    } else if (finger && (hasPen || !e.isPrimary)) {
+      abandonTouch?.(false);
       return;
     }
-    if (isPen && touch !== undefined) abandonTouch?.();
+    // Some drivers send clicks of a mouse along with the pen.
+    if (!isPen && performance.now() < quietUntil) return;
     if (end || (!isPen && e.button !== 0)) return;
-    if (isPen) ignoreUntil = performance.now() + 500;
-    touch = finger ? e.pointerId : undefined;
+    penIsDown = isPen;
+    touches();
     const card = canvas.parentElement!;
     const r = canvas.getBoundingClientRect(),
       scale = 816 / r.width;
@@ -63,34 +118,37 @@ export function pen(
       e.button === 5 ||
       e.button === 2;
     const points: { x: number; y: number }[] = [];
-    const paper = erase
-      ? null
-      : new Paper(
-          canvas.dataset.template!,
-          height,
-          canvas.width,
-          new Uint8Array(
-            target.getImageData(0, 0, canvas.width, canvas.height).data.buffer,
-          ),
-          tool === "highlighter",
-        );
+    let paper: Paper | undefined, before: ImageData | undefined;
+    if (!erase && isInk(tool)) {
+      before = target.getImageData(0, 0, canvas.width, canvas.height);
+      paper = new Paper(
+        canvas.dataset.template!,
+        height,
+        canvas.width,
+        new Uint8Array(before.data.buffer),
+        tool === "highlighter",
+        inks[tool].color,
+        widths[tool][inks[tool].size],
+      );
+    }
     if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
     let frame = 0,
       moved = false,
       discard = false,
       pressure = 0;
     // Defer first contact so a palm or a second finger can yield to the pen or pinch.
-    abandonTouch = () => {
-      discard = !moved;
-      finish();
-    };
+    if (finger)
+      abandonTouch = (all) => {
+        discard = all || !moved;
+        finish();
+      };
     function sample(p: PointerEvent) {
       const x = Math.min(816, Math.max(0, (p.clientX - r.left) * scale)),
         y = Math.min(height, Math.max(0, (p.clientY - r.top) * scale));
       if (p.pressure > 0) pressure = p.pressure;
-      if (erase) points.push({ x, y });
+      if (!paper) points.push({ x, y });
       else
-        paper!.sample(
+        paper.sample(
           isPen,
           p.type === "pointerup",
           new Float64Array([
@@ -124,8 +182,11 @@ export function pen(
       if (p && p.pointerId !== e.pointerId) return;
       if (p?.type === "pointerup") sample(p);
       cancelAnimationFrame(frame);
-      if (isPen) ignoreUntil = performance.now() + 500;
-      touch = undefined;
+      if (isPen) {
+        quietUntil = performance.now() + 500;
+        setTimeout(touches, 510);
+      }
+      penIsDown = false;
       end = undefined;
       canvas.onpointermove =
         canvas.onpointercancel =
@@ -134,14 +195,14 @@ export function pen(
           null;
       abandonTouch = undefined;
       if (finger && !moved && p?.type === "pointercancel") discard = true;
-      const command = discard
-        ? undefined
-        : paper
-          ? paper.draw(true)
-          : JSON.stringify({ points, width: 22, even: true });
+      let command: string | undefined;
+      if (discard) {
+        if (before) target!.putImageData(before, 0, 0);
+      } else if (paper) command = paper.draw(true);
+      else command = JSON.stringify({ points, width: 22, even: true });
       paper?.free();
       target = undefined;
-      if (command) commit(card, command);
+      commit(card, command);
     }
     end = finish;
     canvas.onpointermove = move;

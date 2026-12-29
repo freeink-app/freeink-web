@@ -183,7 +183,7 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   await p.click("#back");
   await p.waitForSelector("nav button:focus");
   await p.click("#logout");
-  await p.waitForSelector("form");
+  await p.waitForSelector("#login");
   await p.setViewportSize({ width: 1200, height: 800 });
   await p.reload();
   assert.ok(
@@ -227,7 +227,7 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   activate(first);
   await p.waitForSelector("#message[data-t=saved]");
   await p.click("#logout");
-  await p.waitForSelector("form");
+  await p.waitForSelector("#login");
   await p.reload();
   assert.ok(
     await p

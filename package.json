@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "sh build.sh",
-    "test": "npm run build && node --test tests/browser.mjs tests/write.mjs",
+    "test": "npm run build && node --test --test-timeout=300000 tests/*.test.mjs",
     "start": "npm run build && target/debug/web-demo",
     "lint": "cargo fmt --all --check && cargo clippy --locked -p web-demo -- -D warnings && cargo clippy --locked -p web-ink -p web-cloud --target wasm32-unknown-unknown --release -- -D warnings && prettier --check web tests scripts package.json tsconfig.json",
     "test:load": "npm run build && node tests/load.mjs",

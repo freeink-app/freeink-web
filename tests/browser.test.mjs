@@ -191,8 +191,8 @@ try {
           document.dispatchEvent(new Event("visibilitychange"));
         });
       } else await click("#logout");
-      await page.waitForSelector("form");
-      assert.equal(await page.textContent("#status"), "");
+      await page.waitForSelector("#enter:enabled");
+      assert.equal(await page.textContent("#login-state"), "");
       assert.equal(await page.locator("article,nav button").count(), 0);
       assert.ok(
         await page.evaluate(
@@ -215,7 +215,7 @@ try {
           () => document.querySelector("#enter").disabled === false,
         );
         assert.equal(await page.locator("nav button").count(), 0);
-        assert.ok(await page.textContent("#status"));
+        assert.ok(await page.textContent("#login-state"));
       }
       assert.deepEqual(problems, []);
     } finally {

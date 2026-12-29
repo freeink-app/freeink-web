@@ -702,6 +702,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "freeink-library"
+version = "0.6.0"
+source = "git+https://github.com/freeink-app/freeink-cloud?rev=8ae816e7d8e745444c05f3ff50164545449eda6f#8ae816e7d8e745444c05f3ff50164545449eda6f"
+dependencies = [
+ "freeink-sync",
+ "rusqlite",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "freeink-render"
 version = "1.33.0"
 source = "git+https://github.com/freeink-app/freeink?rev=f12df02610b79625c24e05c2497bb7b4f713a19c#f12df02610b79625c24e05c2497bb7b4f713a19c"
@@ -2763,9 +2774,11 @@ dependencies = [
  "axum",
  "freeink-cloud",
  "freeink-core",
+ "freeink-library",
  "freeink-render",
  "freeink-sync",
  "rusqlite",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
