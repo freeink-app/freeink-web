@@ -116,7 +116,7 @@ Keep the desktop notice at zero extra Wasm bytes. No runnable module exists for 
 
 ## 5. Safety and session design
 
-Before sign-in explain in everyday words that the site operator or delivery provider can change the page to steal a password and read notes. Use only a trusted device. This is already visible in the demo.
+Before sign-in explain in everyday words that the site operator or delivery provider can change the page to steal a password and read notes. Use only a trusted device. One line under the sign-in button says so, and “Why?” below it opens the reason.
 
 | Threat | Control | Residual risk |
 |---|---|---|
