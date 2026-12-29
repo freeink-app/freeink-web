@@ -1,0 +1,17 @@
+# Opens one pull request a month for each group when there is something newer. CI tests it.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: monthly }
+    # These follow a release of FreeInk or FreeInk Cloud, see docs/DESIGN.md.
+    ignore: [{ dependency-name: "freeink-*" }]
+    groups: { libraries: { patterns: ["*"], update-types: [minor, patch] } }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    groups: { tools: { patterns: ["*"], update-types: [minor, patch] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { steps: { patterns: ["*"] } }
