@@ -343,6 +343,9 @@ label input {
 #login-state:empty {
   display: none;
 }
+#login.resuming > :not(.logo, #login-state) {
+  display: none;
+}
 #login > .trial {
   margin: 20px 0 0;
   font-size: 13px;

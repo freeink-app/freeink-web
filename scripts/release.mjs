@@ -13,6 +13,7 @@ if (!root) throw Error("Supply a private staging directory");
 const files = [
   "app.js",
   "covers.js",
+  "session.js",
   "dom.js",
   "link.js",
   "list.js",
@@ -50,7 +51,7 @@ const entry = html.replace(
   /(href|src)="(\w+\.(?:js|css))"/g,
   `$1="/app/${id}/$2"`,
 );
-if (entry.split(id).length !== 15) throw Error("Check entry points");
+if (entry.split(id).length !== 16) throw Error("Check entry points");
 const file = join(root, id + ".html");
 writeFileSync(file + ".tmp", entry);
 renameSync(file + ".tmp", file);

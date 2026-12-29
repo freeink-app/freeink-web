@@ -106,12 +106,10 @@ try {
   await event("pointerup", "pen", 23, 100, 800);
   await saved();
 
-  // A closed tab ends its session, but only after a question if something is not saved.
+  // The session of a closed tab ends with the next one, but a tab with something that is not saved
+  // only closes after a question.
   assert.equal(await tell("sessions"), 1);
   await page.close();
-  for (let i = 0; i < 50 && (await tell("sessions")); i++)
-    await new Promise((done) => setTimeout(done, 100));
-  assert.equal(await tell("sessions"), 0);
 
   // A server that never answers is like no connection.
   const slow = await context.newPage();
@@ -123,6 +121,9 @@ try {
     await route.fulfill({ response, body });
   });
   await sign(slow, url);
+  for (let i = 0; i < 50 && (await tell("sessions")) > 1; i++)
+    await slow.waitForTimeout(100);
+  assert.equal(await tell("sessions"), 1);
   await open(slow, "Note 006");
   await slow.waitForSelector(canvas);
   await slow.click("#pen");

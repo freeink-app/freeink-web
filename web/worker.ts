@@ -137,24 +137,32 @@ function renderer() {
 function entered(renewed?: boolean) {
   const session = JSON.parse(reader!.session());
   token = session.token;
+  session.user = username;
   postMessage({ session, renewed });
 }
 const news = () => postMessage({ news: JSON.parse(reader!.refresh()) });
 
-async function signIn(data: { user: string; password: string }) {
+async function signIn(data: {
+  user: string;
+  password: string;
+  resume?: { id: number; token: string; key: string };
+}) {
+  const { resume } = data;
   try {
     await load();
     username = data.user;
-    reader = new Reader(username, data.password);
+    reader = resume
+      ? Reader.resume(resume.token, resume.key, resume.id)
+      : new Reader(username, data.password);
     data.password = "";
     entered();
     await bringAll(reader.ahead());
     news();
     renderer();
   } catch (error) {
-    const signedOut = reader ? "list" : reason(error);
+    const signedOut = reader && !resume ? "list" : reason(error);
     try {
-      reader?.logout();
+      if (!resume) reader?.logout();
     } catch {
       /* The session may already be unavailable. */
     }

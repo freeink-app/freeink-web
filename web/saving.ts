@@ -141,12 +141,17 @@ export function reconnected() {
 }
 
 // One tab writes, or two would send the same note at once.
-export function acquire(isMine: () => boolean) {
+// A page that was loaded again may have to wait for its former self to let go.
+export function acquire(isMine: () => boolean, isBack = false, tries = 5) {
   if (!navigator.locks) writing = false;
   status();
   navigator.locks
     ?.request("freeink-writer", { ifAvailable: true }, async (lock) => {
       if (!isMine()) return;
+      if (!lock && isBack && tries) {
+        setTimeout(() => acquire(isMine, isBack, tries - 1), 200);
+        return;
+      }
       writing = !!lock;
       status();
       if (lock) await new Promise<void>((resolve) => (release = resolve));

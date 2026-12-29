@@ -126,8 +126,8 @@ export const words = {
   ],
   guideList: ["Find a note", "Tìm ghi chú"],
   guideListText: [
-    "Sort the notes, show them as cards or as a list, and choose with the slider how many fit. “Last opened” only knows what you opened since you signed in, because this website keeps nothing on the computer.",
-    "Có thể sắp xếp, đổi giữa dạng lưới và danh sách, và kéo thanh trượt để hiện nhiều hay ít ghi chú. “Vừa mở” chỉ tính từ lúc bạn đăng nhập, vì trang web không lưu gì trên máy.",
+    "Sort the notes, show them as cards or as a list, and choose with the slider how many fit. “Last opened” only knows what you opened since the page was loaded.",
+    "Có thể sắp xếp, đổi giữa dạng lưới và danh sách, và kéo thanh trượt để hiện nhiều hay ít ghi chú. “Vừa mở” chỉ tính từ lúc trang được tải.",
   ],
   guideNotes: ["Notes and pages", "Ghi chú và trang"],
   guideNotesText: [

@@ -199,6 +199,7 @@ export function here() {
     all.find((c) => c.getBoundingClientRect().bottom > middle) ?? all.at(-1)
   );
 }
+export const current = () => (selected ? here()?.dataset.page : undefined);
 export function closeNote() {
   select();
   closeNotes();

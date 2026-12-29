@@ -189,6 +189,12 @@ impl Reader {
         let session = session.ok_or_else(|| JsError::new("refused"))?.id;
         Ok(Self::with(api, access.key, session))
     }
+    /// Goes on with the session of a page that was loaded again.
+    pub fn resume(token: String, key: &str, session: i32) -> Result<Reader, JsError> {
+        let api = Api::new(Net { link: None }, Some(token));
+        let key = Key::from_text(key).map_err(code)?;
+        Ok(Self::with(api, key, session.into()))
+    }
     // Keep the draft and exact pending revision IDs across session expiry.
     pub fn renew(&mut self, user: &str, password: &str) -> Result<(), JsError> {
         let mut fresh = Self::new(user, password)?;
@@ -199,9 +205,9 @@ impl Reader {
         (self.api, self.session) = (fresh.api, fresh.session);
         Ok(())
     }
-    /// For the window, which can still end the session while this worker is being closed.
+    /// For the window, which keeps it while its tab is open.
     pub fn session(&self) -> String {
-        json!({"id": self.session, "token": self.api.token}).to_string()
+        json!({"id": self.session, "token": self.api.token, "key": self.key.to_text()}).to_string()
     }
     pub fn logout(&mut self) -> Result<(), JsError> {
         self.api.end_session(self.session).map_err(code)
