@@ -11,10 +11,10 @@ const pages = el("pages"),
 let zoom = 1,
   frame = 0,
   paused = false,
-  // The page that the worker draws, whether only without strokes, and whether it was written on
+  // The page that the worker draws, what for if not to show it, and whether it was written on
   // since.
   active: HTMLElement | undefined,
-  onlyBare = false,
+  aside: "bare" | "way" | undefined,
   spoiled = false;
 
 export type Place = { index: number; page: string };
@@ -274,8 +274,10 @@ function load() {
   if (input.busy()) {
     // Under the eraser nothing changes, but it may still need what is below the ink.
     const canvas = input.wiped();
-    if (canvas && !active && input.lacks(canvas))
-      draw(canvas.parentElement!, [], "only");
+    if (!canvas || active) return;
+    const way = input.way();
+    if (way) draw(canvas.parentElement!, [], undefined, way);
+    else if (input.lacks(canvas)) draw(canvas.parentElement!, [], "only");
     return;
   }
   const bounds = view.getBoundingClientRect();
@@ -319,15 +321,21 @@ function load() {
     break;
   }
 }
-function draw(card: HTMLElement, next: string[], bare?: "too" | "only") {
+function draw(
+  card: HTMLElement,
+  next: string[],
+  bare?: "too" | "only",
+  way?: { way: string; turn: number },
+) {
   const place = { index: selected!.index, page: card.dataset.page! };
   if (held(place)) return;
   active = card;
   spoiled = false;
-  onlyBare = bare === "only";
-  const width =
-    bare === "only" ? drawn(card)!.width : card.clientWidth * devicePixelRatio;
-  post({ ...place, next, width, bare });
+  aside = way ? "way" : bare === "only" ? "bare" : undefined;
+  const width = aside
+    ? drawn(card)!.width
+    : card.clientWidth * devicePixelRatio;
+  post({ ...place, next, width, bare, ...way });
 }
 function picture(bytes: Uint8Array<ArrayBuffer>, width: number) {
   const canvas = document.createElement("canvas");
@@ -341,7 +349,13 @@ export function display(data: Page) {
   const card = active,
     old = card && drawn(card);
   active = undefined;
-  if (onlyBare) {
+  if (aside === "way") {
+    // The page without what the eraser has struck so far.
+    if (data.bytes && old && old === input.wiped() && data.width === old.width)
+      old.getContext("2d")!.drawImage(picture(data.bytes, data.width), 0, 0);
+    return request();
+  }
+  if (aside) {
     // Whatever went wrong with it, the page itself is there.
     const fits = data.bare && data.width === old?.width;
     if (old && !spoiled)

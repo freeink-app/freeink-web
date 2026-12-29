@@ -28,8 +28,8 @@ pub(super) struct Draft {
 pub(super) enum Change {
     Stroke(Value),
     Mask(Value, Vec<usize>),
-    /// Their places, before and after. `null` if it is gone then.
-    Items(Vec<(usize, Value, Value)>),
+    /// Their places, what was there, or `null` if nothing was, and what comes instead.
+    Items(Vec<(usize, Value, Vec<Value>)>),
     /// The fields of `PAPER`, before and after.
     Paper([Value; 2], [Value; 2]),
 }
@@ -64,7 +64,7 @@ fn is_low(items: &[Value]) -> Result<bool, Error> {
     Ok(false)
 }
 impl Change {
-    fn apply(&self, doc: &mut Value, forward: bool) {
+    pub fn apply(&self, doc: &mut Value, forward: bool) {
         if let Self::Paper(before, after) = self {
             for (name, value) in PAPER.iter().zip(if forward { after } else { before }) {
                 match value {
@@ -85,19 +85,15 @@ impl Change {
                 }
             }
             Self::Items(all) if forward => {
-                for (i, _, after) in all.iter().rev() {
-                    match after {
-                        Value::Null => drop(items.remove(*i)),
-                        after => items[*i] = after.clone(),
-                    }
+                for (i, before, after) in all.iter().rev() {
+                    let old = usize::from(!before.is_null());
+                    items.splice(*i..i + old, after.iter().cloned());
                 }
             }
             Self::Items(all) => {
                 for (i, before, after) in all {
-                    match after {
-                        Value::Null => items.insert(*i, before.clone()),
-                        _ => items[*i] = before.clone(),
-                    }
+                    let old = Some(before.clone()).filter(|v| !v.is_null());
+                    items.splice(*i..i + after.len(), old);
                 }
             }
             Self::Mask(mask, indices) => {
@@ -135,6 +131,10 @@ impl Draft {
             }
         } else {
             let mut value: Value = serde_json::from_str(cmd).map_err(|_| invalid())?;
+            // A line that is not on the screen yet, see `refresh` in web/worker.ts.
+            if value["do"] == "add" {
+                value = value["item"].take();
+            }
             let change = if value["template"].is_string() {
                 serde_json::from_value::<PageTemplate>(value["template"].clone())
                     .map_err(|_| invalid())?;
