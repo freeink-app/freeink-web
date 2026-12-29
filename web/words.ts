@@ -65,8 +65,8 @@ export const words = {
     "Bạn sẽ có một bản sao của riêng mình để viết lên.",
   ],
   toAppBy: [
-    "FreeInk should open now. If it does not, open the link yourself:",
-    "FreeInk sẽ tự mở. Nếu không thấy, bạn tự mở liên kết như sau:",
+    "FreeInk 1.36 or later should open now, with the link filled in. Choose “Open note” there. If it does not, open the link yourself:",
+    "FreeInk 1.36 trở lên sẽ tự mở với liên kết điền sẵn, bạn chỉ cần bấm “Mở ghi chú”. Nếu không thấy, hãy tự mở liên kết như sau:",
   ],
   toApp1: ["Open FreeInk on your computer.", "Mở FreeInk trên máy tính."],
   toApp2: [

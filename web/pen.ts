@@ -25,6 +25,7 @@ const inks = {
   shape: { color: "#262e3a", size: 1 },
   text: { color: "#262e3a", size: 1 },
 };
+const ERASER = 22;
 const isInk = (tool: string): tool is keyof typeof inks => tool in inks;
 
 export function pen(
@@ -32,6 +33,8 @@ export function pen(
   enabled: () => boolean,
   commit: (card: HTMLElement, command?: string) => void,
   pick: Parameters<typeof objects>[1],
+  // Something without strokes is missing, see `lacks`.
+  ask: () => void,
 ) {
   const things = objects(commit, pick);
   let tool = "",
@@ -43,6 +46,9 @@ export function pen(
     penIsDown = false,
     quietUntil = 0;
   let end: (() => void) | undefined;
+  // The pictures of the pages without strokes, or null if there is none. The eraser uncovers them.
+  const bares = new WeakMap<HTMLCanvasElement, CanvasPattern | null>();
+  let wiped: HTMLCanvasElement | undefined, wipeOn: (() => void) | undefined;
   let abandonTouch: ((all: boolean) => void) | undefined;
   const all = <T extends HTMLElement>(what: string) =>
     document.querySelectorAll<T>(what);
@@ -81,6 +87,7 @@ export function pen(
     things.finish();
     tool = name;
     show();
+    if (tool === "eraser") ask();
   }
   for (const b of buttons)
     b.onclick = async () => {
@@ -163,9 +170,9 @@ export function pen(
       e.button === 5 ||
       e.button === 2;
     const points: { x: number; y: number }[] = [];
-    let paper: Paper | undefined, before: ImageData | undefined;
+    let paper: Paper | undefined;
+    const before = target.getImageData(0, 0, canvas.width, canvas.height);
     if (!erase && isInk(tool)) {
-      before = target.getImageData(0, 0, canvas.width, canvas.height);
       paper = new Paper(
         canvas.dataset.template!,
         height,
@@ -180,11 +187,43 @@ export function pen(
     let frame = 0,
       moved = false,
       discard = false,
-      pressure = 0;
+      pressure = 0,
+      done = 0;
+    // Takes the ink off the picture along the way since the last time. Without the picture below
+    // it waits, and then does the whole way.
+    function wipe() {
+      const bare = bares.get(canvas);
+      if (!bare || done === points.length) return;
+      const to = target!,
+        by = canvas.width / 816,
+        from = points[Math.max(0, done - 1)];
+      to.beginPath();
+      to.moveTo(from.x * by, from.y * by);
+      // A line without a length would not be drawn.
+      for (const p of points.slice(done)) to.lineTo(p.x * by + 0.01, p.y * by);
+      to.strokeStyle = bare;
+      to.lineWidth = ERASER * by;
+      to.lineCap = to.lineJoin = "round";
+      to.stroke();
+      done = points.length;
+    }
+    function draw() {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        if (paper) paper.draw(false);
+        else wipe();
+      });
+    }
+    if (erase) {
+      wiped = canvas;
+      wipeOn = () => (!finger || moved) && draw();
+      if (!bares.has(canvas)) ask();
+    }
     // Defer first contact so a palm or a second finger can yield to the pen or pinch.
     if (finger)
       abandonTouch = (all) => {
-        discard = all || !moved;
+        // An eraser that stops halfway has not erased anything.
+        discard = all || erase || !moved;
         finish();
       };
     function sample(p: PointerEvent) {
@@ -217,11 +256,7 @@ export function pen(
           return;
         moved = true;
       }
-      if (!frame && paper)
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          paper.draw(false);
-        });
+      draw();
     }
     function finish(p?: PointerEvent) {
       if (p && p.pointerId !== e.pointerId) return;
@@ -232,19 +267,23 @@ export function pen(
         setTimeout(touches, 510);
       }
       penIsDown = false;
-      end = undefined;
+      end = wiped = wipeOn = undefined;
       canvas.onpointermove =
         canvas.onpointercancel =
         canvas.onpointerup =
         canvas.onlostpointercapture =
           null;
       abandonTouch = undefined;
-      if (finger && !moved && p?.type === "pointercancel") discard = true;
+      if (finger && (erase || !moved) && p?.type === "pointercancel")
+        discard = true;
       let command: string | undefined;
       if (discard) {
-        if (before) target!.putImageData(before, 0, 0);
+        target!.putImageData(before, 0, 0);
       } else if (paper) command = paper.draw(true);
-      else command = JSON.stringify({ points, width: 22, even: true });
+      else {
+        wipe();
+        command = JSON.stringify({ points, width: ERASER, even: true });
+      }
       paper?.free();
       target = undefined;
       commit(card, command);
@@ -263,6 +302,16 @@ export function pen(
       things.finish();
     },
     busy: () => !!end,
+    // Whether the eraser needs the picture of this page without strokes.
+    lacks: (canvas: HTMLCanvasElement) =>
+      (canvas === wiped || tool === "eraser") && !bares.has(canvas),
+    isErasing: () => tool === "eraser",
+    wiped: () => wiped,
+    bare(canvas: HTMLCanvasElement, picture: HTMLCanvasElement | null) {
+      const to = canvas.getContext("2d")!;
+      bares.set(canvas, picture && to.createPattern(picture, "no-repeat"));
+      if (canvas === wiped) wipeOn!();
+    },
     // A text that is not on the page yet.
     isWriting: things.isWriting,
     picked: (data: Picked) => things.picked(data),

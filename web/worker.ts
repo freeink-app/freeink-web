@@ -129,7 +129,8 @@ function renderer() {
       broken();
       return;
     }
-    postMessage(data, { transfer: [data.bytes.buffer] });
+    const pictures = [data.bytes, data.bare].filter((b) => b);
+    postMessage(data, { transfer: pictures.map((b) => b.buffer) });
   };
   return decoder;
 }
@@ -178,6 +179,7 @@ async function draw(data: {
   page: string;
   width: number;
   next: string[];
+  bare?: "too" | "only";
 }) {
   try {
     if (current && currentNote !== data.index) {
@@ -202,7 +204,8 @@ async function draw(data: {
     const to = renderer();
     if (id) current = id;
     watchdog = setTimeout(broken, 15000);
-    to.postMessage({ doc, file, width: data.width }, file ? [file.buffer] : []);
+    const { width, bare } = data;
+    to.postMessage({ doc, file, width, bare }, file ? [file.buffer] : []);
   } catch (error) {
     const why = reason(error);
     if (why === "offline" || (visiting && why === "busy"))
