@@ -6,7 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use freeink_cloud::{Cloud, config::Config, http};
+use freeink_cloud::{Cloud, config::Config, http, objects};
 use freeink_core::Page;
 use freeink_render::{ExportBackground, RenderResources, render_page};
 use freeink_sync::{
@@ -14,8 +14,9 @@ use freeink_sync::{
     crypto::{Key, new_recovery_code, password_lock, recovery_lock},
     wire::{Hash, MANIFEST, Push, PushPart, Register},
 };
+use rusqlite::params;
 use serde_json::{Value, json};
-use std::{fs, io::Write, net::SocketAddr, sync::Arc};
+use std::{cell::RefCell, fs, io::Write, net::SocketAddr, path::Path, sync::Arc};
 use uuid::Uuid;
 
 fn fixture() -> Value {
@@ -49,15 +50,12 @@ fn seed(cloud: &Arc<Cloud>) {
         .unwrap();
     let caller = cloud.caller(&signed.token).unwrap();
 
+    let sealed = RefCell::new(vec![]);
     let store = |bytes: &[u8]| {
-        let hash = Hash::of(bytes);
-        let path = cloud.config.new_file().unwrap();
-        fs::write(&path, bytes).unwrap();
-        cloud
-            .add_object(&caller, hash, bytes.len() as u64, &path)
-            .unwrap();
-        hash
+        sealed.borrow_mut().push(bytes.to_vec());
+        Hash::of(bytes)
     };
+    let mut pushes = vec![];
     let mut position = cloud.changes(&caller, 0).unwrap();
     for n in 0..200 {
         let note = Uuid::new_v4();
@@ -189,28 +187,48 @@ fn seed(cloud: &Arc<Cloud>) {
                 copy: false,
             });
         }
-        position.seq = cloud
-            .push(
-                &caller,
-                &Push {
-                    note,
-                    era: position.era,
-                    seen: position.seq,
-                    parts,
-                },
-            )
-            .unwrap()
-            .seq;
+        pushes.push(Push {
+            note,
+            era: position.era,
+            seen: 0,
+            parts,
+        });
+    }
+    // `add_object` waits for the disk each time, which takes 20 s for all of them.
+    cloud
+        .db
+        .write(|tx| {
+            for bytes in sealed.into_inner() {
+                let hash = Hash::of(&bytes);
+                let name = objects::name(caller.account, &hash);
+                let path = Path::new(&cloud.config.objects).join(name);
+                fs::create_dir_all(path.parent().unwrap())?;
+                let added = "INSERT OR IGNORE INTO objects (account, hash, size, added)
+                    VALUES (?1, ?2, ?3, 0)";
+                tx.prepare_cached(added)?
+                    .execute(params![caller.account, hash.0, bytes.len()])?;
+                fs::write(path, bytes)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    for mut push in pushes {
+        push.seen = position.seq;
+        position.seq = cloud.push(&caller, &push).unwrap().seq;
     }
     if std::env::args().nth(1).as_deref() == Some("--test") {
         let server = cloud.clone();
         std::thread::spawn(move || {
             // Simulate desktop revisions after the browser has already read the originals.
-            let mut line = String::new();
-            if std::io::stdin().read_line(&mut line).unwrap() > 0 {
-                for mut push in concurrent {
-                    push.seen = position.seq;
-                    position.seq = server.push(&caller, &push).unwrap().seq;
+            for line in std::io::stdin().lines() {
+                match line.unwrap().as_str() {
+                    "changes" => {
+                        for push in &mut concurrent {
+                            push.seen = position.seq;
+                            position.seq = server.push(&caller, push).unwrap().seq;
+                        }
+                    }
+                    other => panic!("{other}"),
                 }
                 println!("ready");
             }

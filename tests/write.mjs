@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
+import { launch, open as note, sign, start } from "./start.mjs";
 
-export async function writing(page, url, desktop) {
-  const context = page.context();
-  const sign = async (p) => {
-    await p.goto(url);
-    await p.fill("#user", "demo");
-    await p.fill("#password", "made-up-password");
-    await p.click("#enter");
-    await p.waitForSelector("nav button");
-  };
+const { url, tell, stop } = await start();
+const browser = await launch();
+try {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const problems = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.setDefaultTimeout(12000);
+  await sign(page, url);
   const other = await context.newPage();
-  await sign(other);
+  await sign(other, url);
   await other.waitForSelector("#message[data-t=readonly]");
   assert.ok(await other.isDisabled("#create"));
   const canvas = "article:first-child canvas";
@@ -77,12 +78,10 @@ export async function writing(page, url, desktop) {
       },
       [x, y],
     );
-  const note = (p, name) =>
-    p.locator("nav button").filter({ hasText: name }).click();
   await note(page, "Bài tập");
   await page.waitForSelector(canvas);
   await tool("pen");
-  await desktop();
+  await tell("changes");
   let pushTime = 0;
   page.on("request", (r) => {
     if (r.url().endsWith("/v1/push")) pushTime = performance.now();
@@ -209,7 +208,7 @@ export async function writing(page, url, desktop) {
   await done();
   await page.click("#logout");
   await page.waitForSelector("form");
-  await sign(page);
+  await sign(page, url);
   await note(page, "Scratch");
   await page.waitForSelector(canvas);
   assert.equal(await page.locator("article").count(), 2);
@@ -225,4 +224,8 @@ export async function writing(page, url, desktop) {
   await page.waitForSelector("#message[data-t=waiting]");
   await page.click("#logout");
   await page.waitForSelector("form");
+  assert.deepEqual(problems, []);
+} finally {
+  await browser.close();
+  stop();
 }
