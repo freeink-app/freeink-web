@@ -10,8 +10,11 @@ type Cover = {
   // A large PDF gets its picture when somebody opens it.
   large?: boolean;
 };
-const MOST = 80,
-  WIDTH = 300;
+const MOST = 80;
+const width = () => Math.round(300 * Math.min(2, devicePixelRatio));
+// The card shows only the top of the page.
+const height = (width: number, whole: number) =>
+  Math.min(Math.round(whole), Math.round(width * 0.9));
 const covers = new Map<number, Cover>(),
   seen = new Set<number>();
 let busy = false;
@@ -35,8 +38,7 @@ function ask() {
     if (cover?.state !== "old") continue;
     cover.state = "asked";
     busy = true;
-    const width = Math.round(WIDTH * Math.min(2, devicePixelRatio));
-    post({ cover: { index, page: cover.page, width } });
+    post({ cover: { index, page: cover.page, width: width() } });
     return;
   }
 }
@@ -77,16 +79,12 @@ export function take(index: number, page: string, from: HTMLCanvasElement) {
   const it = covers.get(index);
   if (it?.page !== page) return;
   const { canvas } = it,
-    width = Math.round(WIDTH * Math.min(2, devicePixelRatio)),
-    by = width / from.width;
-  canvas.width = width;
-  canvas.height = Math.min(
-    Math.round(from.height * by),
-    Math.round(width * 0.9),
-  );
+    by = width() / from.width;
+  canvas.width = width();
+  canvas.height = height(canvas.width, from.height * by);
   const to = canvas.getContext("2d")!;
   to.imageSmoothingQuality = "high";
-  to.drawImage(from, 0, 0, width, from.height * by);
+  to.drawImage(from, 0, 0, canvas.width, from.height * by);
   it.state = "drawn";
   sign(it);
 }
@@ -109,11 +107,9 @@ export function show(data: {
     if (it.state === "asked") it.state = data.bytes ? "drawn" : "failed";
     if (data.large) it.large = true;
     if (data.bytes) {
-      const { canvas } = it,
-        whole = data.bytes.length / 4 / data.width;
+      const { canvas } = it;
       canvas.width = data.width;
-      // The card shows only the top of the page.
-      canvas.height = Math.min(whole, Math.round(data.width * 0.9));
+      canvas.height = height(data.width, data.bytes.length / 4 / data.width);
       const picture = new Uint8ClampedArray(data.bytes.buffer);
       canvas
         .getContext("2d")!
