@@ -257,6 +257,8 @@ async fn restrict(req: Request, next: Next) -> Response {
                 "/v1/push" | "/v1/objects/missing" | "/v1/revisions/unknown"
             ))
         && !(req.method() == Method::PUT && path.starts_with("/v1/objects/"))
+        // The desktop makes and ends links. The tests see that the browser never asks for it.
+        && !(matches!(*req.method(), Method::PUT | Method::DELETE) && path.starts_with("/v1/links/"))
         && !(req.method() == Method::DELETE && path.starts_with("/v1/sessions/"))
     {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();

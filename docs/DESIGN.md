@@ -204,3 +204,13 @@ Approved 2026-12-29: rename, delete, restore and move notes, choose paper, move 
 - **Restoring** makes a new note of the last version, as the desktop does, because the mark of a deletion stays forever. Up to 1,000 parts go in one push and the manifest goes last. The revisions stay the same when a lost answer makes the client send them again. If pages are gone from the server, the others come back and the interface says so.
 - **Paper** is an edit of a page like a stroke, with undo. Pages of a PDF keep their background, and a page with something below the edge of landscape paper stays upright. The network worker has no fonts, so it estimates the height of text on the large side.
 - **Not here:** paper for all pages at once, duplicates, renaming or removing a whole folder, empty folders, dragging and small pictures of pages, and older versions. A restored note stays in the list of deleted ones, as on the desktop.
+
+### Share links
+
+Approved 2026-12-29: open a share link and look at the note, without an account. Paste it on the sign-in page, or open `/app/#<link>.<key>`, which is the address of `/s` with another path.
+
+- **The key stays in the browser.** It is behind the `#`, only the worker uses it, and no request carries it or a token. The page asks for nothing but `/v1/shared`. Closing the note takes the key out of the address. Links of other servers are refused, because the page can only reach its own.
+- **The same reader.** A link becomes a list with one note, so pages, PDFs, zoom and the separate decoder are the ones for one's own notes. Only the pages in sight are fetched. `share::open` of freeink-sync would bring up to 1 GB before the first page shows.
+- **From a stranger.** Besides the limits for one's own notes: 16 MB for an unpacked page, checked before it is parsed, no page twice, and at most 200 letters of the title.
+- **Another copy.** If an object is gone, the page asks for the link once more. It shows the new copy, or says that the link has ended.
+- **Not here:** making, listing and ending links, keeping a copy in an account, and Word notes.

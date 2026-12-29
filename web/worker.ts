@@ -14,7 +14,8 @@ Object.assign(globalThis, {
     const xhr = new XMLHttpRequest();
     xhr.open(method, path, false);
     xhr.responseType = "arraybuffer";
-    xhr.timeout = path.startsWith("/v1/objects/") ? OBJECT_TIME : TIME;
+    const isObject = /^\/v1\/(objects|shared\/[^/]+)\//.test(path);
+    xhr.timeout = isObject ? OBJECT_TIME : TIME;
     if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
     if (body.length && method === "POST")
       xhr.setRequestHeader("Content-Type", "application/json");
@@ -28,6 +29,7 @@ Object.assign(globalThis, {
 
 let username = "";
 let reader: Reader | undefined;
+let visiting = false;
 let decoder: Worker | undefined;
 let current: string | undefined;
 let currentNote: number | undefined;
@@ -63,6 +65,17 @@ async function signIn(data: { user: string; password: string }) {
   }
 }
 
+async function visit(link: string) {
+  try {
+    await init();
+    reader = Reader.visit(link);
+    visiting = true;
+    news();
+  } catch (error) {
+    postMessage({ signedOut: reason(error) });
+  }
+}
+
 function draw(data: { index: number; page: string; width: number }) {
   try {
     if (current && currentNote !== data.index) {
@@ -93,7 +106,16 @@ function draw(data: { index: number; page: string; width: number }) {
       file ? [file.buffer] : [],
     );
   } catch (error) {
-    if (reason(error) === "offline") postMessage({ failed: "offline" });
+    const why = reason(error);
+    if (why === "offline" || (visiting && why === "busy"))
+      postMessage({ failed: why });
+    // The owner ended the link, or sent another copy.
+    if (visiting && why === "missing")
+      try {
+        news();
+      } catch (error) {
+        postMessage({ signedOut: reason(error) });
+      }
     broken();
   }
 }
@@ -109,7 +131,8 @@ onmessage = async ({ data }) => {
       ended = false;
     }
     postMessage({ ended });
-  } else if (!reader) await signIn(data);
+  } else if (data.link) await visit(data.link);
+  else if (!reader) await signIn(data);
   else if (data.renew) {
     try {
       if (data.user !== username) throw Error("wrong");

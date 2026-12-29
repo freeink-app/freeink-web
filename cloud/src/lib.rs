@@ -1,6 +1,7 @@
 //! Online protocol 1 client. All secrets stay in the network worker.
 mod manage;
 mod news;
+mod visit;
 mod write;
 use freeink_sync::Error;
 use freeink_sync::api::{Api, Http, Request};
@@ -21,11 +22,18 @@ extern "C" {
     fn responseStatus() -> u16;
 }
 
-struct Net;
+struct Net {
+    /// Somebody with a link gets the objects of the link, and nothing else.
+    link: Option<Uuid>,
+}
 
 impl Http for Net {
     fn send(&mut self, r: Request) -> Result<(u16, Vec<u8>), String> {
-        let bytes = request(r.method, &r.path, r.token.unwrap_or_default(), &r.body)
+        let path = match (self.link, r.path.strip_prefix("/v1/objects/")) {
+            (Some(link), Some(hash)) => format!("/v1/shared/{link}/{hash}"),
+            _ => r.path,
+        };
+        let bytes = request(r.method, &path, r.token.unwrap_or_default(), &r.body)
             .map_err(|_| "Offline")?;
         Ok((responseStatus(), bytes))
     }
@@ -70,6 +78,7 @@ fn code(e: Error) -> JsError {
         Error::Offline(_) => "offline",
         Error::Refused(SignIn, ..) => "wrong",
         Error::Refused(TooManyRequests | Internal | Conflict, ..) => "busy",
+        Error::Refused(NotFound, ..) => "missing",
         Error::Refused(QuotaExceeded, ..) => "full",
         Error::Refused(TooLarge, ..) | Error::Damaged(TOO_LARGE) => "large",
         Error::Refused(UpdateRequired, ..) | Error::TooNew => "update",
@@ -92,6 +101,9 @@ fn read(api: &mut Api<Net>, key: &Key, r: &Revision) -> Result<Part, Error> {
         .iter()
         .map(|&h| api.get(h))
         .collect::<Result<Vec<_>, _>>()?;
+    if api.http.link.is_some() {
+        return visit::open(&objects, key, r);
+    }
     Part::open(&objects, &key.of_note(r.note), r.note, r.part, r.rev)
 }
 
@@ -120,22 +132,12 @@ fn file(api: &mut Api<Net>, f: &FileRef) -> Result<Vec<u8>, Error> {
     Ok(bytes)
 }
 
-#[wasm_bindgen]
 impl Reader {
-    #[wasm_bindgen(constructor)]
-    pub fn new(user: &str, password: &str) -> Result<Reader, JsError> {
-        let mut api = Api::new(Net, None);
-        let [min, max] = api.server().map_err(code)?.protocol;
-        if !(min..=max).contains(&PROTOCOL) {
-            return Err(code(Error::TooNew));
-        }
-        let access = api.sign_in(user, password, "FreeInk Web").map_err(code)?;
-        let sessions = api.account().map_err(code)?.sessions;
-        let session = sessions.into_iter().find(|s| s.current);
-        Ok(Self {
+    fn with(api: Api<Net>, key: Key, session: i64) -> Self {
+        Self {
             api,
-            key: access.key,
-            session: session.ok_or_else(|| JsError::new("refused"))?.id,
+            key,
+            session,
             era: Uuid::nil(),
             seq: 0,
             revisions: Default::default(),
@@ -145,7 +147,24 @@ impl Reader {
             drafts: Default::default(),
             pending: None,
             pdf: None,
-        })
+        }
+    }
+}
+
+#[wasm_bindgen]
+impl Reader {
+    #[wasm_bindgen(constructor)]
+    pub fn new(user: &str, password: &str) -> Result<Reader, JsError> {
+        let mut api = Api::new(Net { link: None }, None);
+        let [min, max] = api.server().map_err(code)?.protocol;
+        if !(min..=max).contains(&PROTOCOL) {
+            return Err(code(Error::TooNew));
+        }
+        let access = api.sign_in(user, password, "FreeInk Web").map_err(code)?;
+        let sessions = api.account().map_err(code)?.sessions;
+        let session = sessions.into_iter().find(|s| s.current);
+        let session = session.ok_or_else(|| JsError::new("refused"))?.id;
+        Ok(Self::with(api, access.key, session))
     }
     // Keep the draft and exact pending revision IDs across session expiry.
     pub fn renew(&mut self, user: &str, password: &str) -> Result<(), JsError> {
