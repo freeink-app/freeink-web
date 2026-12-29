@@ -302,6 +302,7 @@ async fn main() {
         "NotoSans-LICENSE",
         "app.js",
         "covers.js",
+        "session.js",
         "dom.js",
         "link.js",
         "list.js",

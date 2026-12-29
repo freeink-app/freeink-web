@@ -23,7 +23,7 @@ npm ci --ignore-scripts
 | `sh scripts/archive.sh` | Pack a clean commit for a server into one archive and print its SHA-256 |
 | `npm run lint` | Check Rust formatting, Clippy and web formatting |
 
-Wait for the printed address while the server seeds 200 notes. Open it on the same machine and sign in as `demo` with `made-up-password`. Filter by School and search for **Bài tập**. Scroll through its 200 pages, change zoom and try the PDF, Word and Unknown entries. Switch language and theme. Closing the tab also ends its session. Restart to discard the test database.
+Wait for the printed address while the server seeds 200 notes. Open it on the same machine and sign in as `demo` with `made-up-password`. Filter by School and search for **Bài tập**. Scroll through its 200 pages, change zoom and try the PDF, Word and Unknown entries. Switch language and theme. Loading the page again keeps you signed in. A closed tab, 30 minutes without use, or signing out ends that. Restart to discard the test database.
 
 Choose **New note**, enter a title, pick one of 12 papers, then select **Pen**, **Highlighter** or **Eraser**. Pen and highlighter have five colors and three widths. Use a mouse, pen or finger. Once a pen has touched the page, fingers only scroll and zoom. Without a pen, select the active tool again to go back to scrolling. Erasing affects ink only. Undo and redo apply to the last page you edited in the open note. **Add page** takes the paper of the last page. Changes from other devices appear when you open a note, come back to the tab, or within a minute.
 

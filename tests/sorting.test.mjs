@@ -97,6 +97,8 @@ test("the notes come in the order and the size that somebody wants", async (t) =
     assert.ok(box.x + box.width <= width);
     await page.click("#as-rows");
   }
-  // Nothing of this stays on the computer.
-  assert.equal(await page.evaluate(() => localStorage.length), 0);
+  // Nothing of this stays on the computer, only the number of the session.
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [
+    "freeink-sessions",
+  ]);
 });

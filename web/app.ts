@@ -5,6 +5,7 @@ import * as list from "./list.js";
 import * as manage from "./manage.js";
 import * as pages from "./pages.js";
 import * as saving from "./saving.js";
+import * as sessions from "./session.js";
 import * as share from "./share.js";
 import type { Label } from "./words.js";
 
@@ -17,7 +18,9 @@ const main = document.querySelector("main")!,
   toApp = el("to-app") as HTMLDialogElement,
   address = el("link") as HTMLInputElement,
   lose = el("lose") as HTMLDialogElement;
-let session: { id: number; token: string } | undefined,
+let session: sessions.Session | undefined,
+  // The page that was on the screen before this one was loaded again.
+  resumed: { page?: string } | undefined,
   closing = false,
   asking = false,
   // What is behind the # of a share link that is open. It is a key: only the worker gets it.
@@ -54,7 +57,10 @@ function show(on: boolean) {
 function reset(error?: Label) {
   clearTimeout(idle);
   disconnect();
-  session = undefined;
+  sessions.forget();
+  sessions.letGo();
+  session = resumed = undefined;
+  form.classList.remove("resuming");
   closing = asking = false;
   link = "";
   main.classList.remove("visiting");
@@ -97,6 +103,7 @@ function logout() {
     return;
   }
   closing = true;
+  sessions.forget();
   saving.clear();
   pages.closeNotes();
   list.clear();
@@ -113,6 +120,26 @@ function activity() {
   last = Date.now();
   clearTimeout(idle);
   idle = setTimeout(logout, IDLE);
+}
+function remember() {
+  if (session && !closing)
+    sessions.keep(session, last || Date.now(), pages.current());
+}
+// Goes on where this tab was before its page was loaded again.
+function resume() {
+  const old = sessions.kept();
+  if (!old) return;
+  if (!(Date.now() - old.at < IDLE)) {
+    sessions.end(old);
+    return reset("ended");
+  }
+  resumed = old;
+  connect(receive, () => reset("login"));
+  form.classList.add("resuming");
+  button("enter").disabled = true;
+  label(el("login-state"), "wait");
+  post({ user: old.user, resume: old });
+  activity();
 }
 
 // Asks for news, or sends again what could not be sent.
@@ -136,6 +163,7 @@ function expire() {
   share.close();
   saving.end();
   asking = false;
+  sessions.forget();
   session = undefined;
   show(false);
   button("enter").disabled = false;
@@ -194,12 +222,26 @@ function visit() {
 
 function receive(data: any) {
   if (closing) {
-    if ("ended" in data) reset(data.ended ? undefined : "failed");
+    if ("ended" in data) {
+      if (data.ended && session) sessions.ended(session.id);
+      reset(data.ended ? undefined : "failed");
+    }
     return;
   }
-  if (data.session) session = data.session;
+  if (data.session) {
+    session = data.session as sessions.Session;
+    sessions.keep(session, last || Date.now(), resumed?.page);
+    sessions.hold(session);
+  }
   if (data.expired) expire();
-  else if (data.signedOut) reset(refusals[data.signedOut] ?? "login");
+  else if (data.signedOut && resumed) {
+    // Without a connection, loading the page once more tries again.
+    const old = sessions.kept(),
+      why = refusals[data.signedOut];
+    const later = data.signedOut === "offline" || data.signedOut === "busy";
+    reset(later ? why : "ended");
+    if (later && old) sessions.keep(old, old.at, old.page);
+  } else if (data.signedOut) reset(refusals[data.signedOut] ?? "login");
   else if (data.refused) {
     button("enter").disabled = false;
     label(el("login-state"), refusals[data.refused] ?? "login");
@@ -253,7 +295,16 @@ function begin(notes: list.Note[]) {
   if (notes.some((n) => n.unreadable)) label(el("status"), "someUnreadable");
   pages.describeAll();
   const mine = session;
-  saving.acquire(() => !!mine && mine === session);
+  saving.acquire(() => !!mine && mine === session, !!resumed);
+  const page = resumed?.page;
+  resumed = undefined;
+  form.classList.remove("resuming");
+  const note = page && list.notes.find((n) => n.pages.includes(page));
+  if (note) {
+    pages.openNote(note);
+    pages.showPage(page);
+    return;
+  }
   // With fingers this would open the keyboard over the list.
   if (matchMedia("(pointer: fine)").matches) el("search").focus();
   else document.querySelector<HTMLElement>("nav button")?.focus();
@@ -372,8 +423,10 @@ addEventListener("offline", () => {
 addEventListener("focus", look);
 setInterval(look, OFTEN);
 document.addEventListener("visibilitychange", () => {
-  if (last && Date.now() - last >= IDLE) logout();
-  else look();
+  if (last && Date.now() - last >= IDLE) return logout();
+  // A tablet may drop a tab in the background without another word.
+  if (document.hidden) remember();
+  look();
 });
 for (const event of ["keydown", "pointerdown", "wheel", "touchmove", "scroll"])
   addEventListener(event, activity, true);
@@ -387,13 +440,14 @@ addEventListener("pagehide", (e) => {
   if (!isOn() || link) return;
   // The browser keeps the tab, so what is not saved can still be saved when somebody comes back.
   if (e.persisted && saving.pending()) return logout();
-  if (session)
-    fetch("/v1/sessions/" + session.id, {
-      method: "DELETE",
-      keepalive: true,
-      headers: { Authorization: "Bearer " + session.token },
-    }).catch(() => {});
+  remember();
+  if (!e.persisted) return;
+  const old = sessions.kept();
   reset();
+  if (old) sessions.keep(old, old.at, old.page);
+});
+addEventListener("pageshow", (e) => {
+  if (e.persisted && sessions.kept()) location.reload();
 });
 addEventListener("hashchange", visit);
 addEventListener(
@@ -402,3 +456,4 @@ addEventListener(
 );
 speak(navigator.language.startsWith("vi") ? "vi" : "en");
 visit();
+if (!link && !location.hash) resume();

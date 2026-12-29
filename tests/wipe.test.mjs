@@ -154,10 +154,8 @@ try {
 
   // Given up halfway: by the pen for a palm, by a second finger, and by the browser.
   const finger = { pointerType: "touch", pointerId: 41 };
-  // Until now there was a pen, so fingers do not count. A new tab does not know that.
+  // Until now there was a pen, so fingers do not count. Loading again forgets that.
   await page.reload();
-  await sign(page);
-  await open(page, "Note 005");
   await canvas.waitFor();
   await page.waitForSelector("#create:enabled");
   await tool("eraser");
