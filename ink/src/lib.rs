@@ -43,8 +43,17 @@ impl Renderer {
         if scale < 0.1 || (page.height() as f32 * scale).ceil() * width as f32 > 4_100_000. {
             return Err(invalid());
         }
+        if page.items.len() > 20_000 || page.pdf.as_ref().is_some_and(|pdf| pdf.parts.len() > 4096)
+        {
+            return Err(invalid());
+        }
+        let mut pixels = 32_000_000u32;
+        let mut samples = 250_000usize;
         self.resources.images.clear();
         for item in &page.items {
+            for mask in item.erasures() {
+                samples = samples.checked_sub(mask.points.len()).ok_or_else(invalid)?;
+            }
             match &**item {
                 Item::Stroke {
                     ink_version,
@@ -54,6 +63,10 @@ impl Renderer {
                 } if *ink_version != 2 || points.is_empty() || !(0.1..=100.).contains(width) => {
                     return Err(invalid());
                 }
+                Item::Stroke { points, .. } => {
+                    samples = samples.checked_sub(points.len()).ok_or_else(invalid)?
+                }
+                Item::Text { text, .. } if text.len() > 256 * 1024 => return Err(invalid()),
                 Item::Image { src, .. } => {
                     let (mime, data) = src.split_once(";base64,").ok_or_else(invalid)?;
                     if !matches!(
@@ -67,6 +80,9 @@ impl Renderer {
                         .with_guessed_format()
                         .map_err(|_| invalid())?;
                     let (w, h) = img.into_dimensions().map_err(|_| invalid())?;
+                    pixels = pixels
+                        .checked_sub(w.saturating_mul(h))
+                        .ok_or_else(invalid)?;
                     if w.saturating_mul(h) > 16_000_000 || image::load_from_memory(&bytes).is_err()
                     {
                         return Err(invalid());

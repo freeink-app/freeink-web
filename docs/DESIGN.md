@@ -1,6 +1,6 @@
 # FreeInk Web design
 
-Stage 2 approved 2026-12-29 with physical pen testing deferred by the owner. This is an online companion. Read existing accounts on the same origin. No persistent notes, tokens, keys, offline mode or service worker. Sections 1–3 record stage 0 experiments only. The plan below supersedes those recommendations.
+Stage 3 approved 2026-12-29 with physical pen testing deferred by the owner. This is an online companion. Read existing accounts on the same origin. No persistent notes, tokens, keys, offline mode or service worker. Sections 1–3 record stage 0 experiments only. The plan below supersedes those recommendations.
 
 Baseline: [FreeInk 1.31.0](https://github.com/freeink-app/freeink/tree/67a3044bf93413326fb077a6f7d9b8405738fafd/freeink-rs/crates), [Cloud 0.6.0 plus no-store](https://github.com/freeink-app/freeink-cloud/tree/8ae816e7d8e745444c05f3ff50164545449eda6f), [protocol 1](https://github.com/freeink-app/freeink-cloud/blob/8ae816e7d8e745444c05f3ff50164545449eda6f/docs/PROTOCOL.md). No upstream edits or changes to protocol, encryption, merging or note format. All results below are from synthetic data.
 
@@ -171,6 +171,8 @@ Run the README tests against the temporary server. The harness injects two nativ
 On the same Mac, Chrome started the push 1,029 ms after lift and reported 17 ms frame p95 during replay. First page after selection was 101 ms in Chrome, 136 ms in Firefox and 100 ms in WebKit. Scroll p95 was 18 ms in all three. Cloud Wasm grew from 453,150 to 744,553 bytes for merge, upload and native erasure logic. Ink grew from 7,892,271 to 7,912,717 bytes for the live pen. The additional UI Wasm instance, canvas readback per stroke and per-edited-page history need memory profiling on real tablets. No physical pen measurement was available.
 
 ### Stage 3 · Review before release
+
+See [audit results](AUDIT.md) and the [administrator rehearsal](ADMIN.md). A 401 with pending edits hides the library. The same worker retains the pending revision IDs and accepts a new session only for the original username and matching account key. The local proxy rehearsal pins assets by release ID and switches the entry atomically.
 
 Audit delivery, dependencies, hostile files, session loss and update recovery against sections 5–6. Test current and previous browsers in section 2 on physical computers and tablets, including slow hardware. Check keyboard navigation, screen readers, contrast, zoom and both languages. Repeat both workloads under load with 10 concurrent synthetic sessions for 30 minutes on an isolated loopback server. Record peak process memory, failures and response times. Target scroll p95 under 50 ms on the slowest device, zero lost edits, crashes or unresolved critical safety and accessibility issues. Document browser limits. Finish with a tested administrator guide covering same-origin proxy setup, headers, upgrades and rollback, and a final audit. Publication and deployment need separate approval.
 

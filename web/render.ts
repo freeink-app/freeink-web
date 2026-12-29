@@ -33,12 +33,20 @@ onmessage = async ({ data }) => {
       page.items.some((item: Record<string, unknown>) =>
         Object.keys(item).some((k) => !fields.has(k)),
       );
+    const accessibleText = page.items
+      .filter(
+        (i: { kind: string; erasures?: unknown[] }) =>
+          i.kind === "text" && !i.erasures?.length,
+      )
+      .map((i: { text: string }) => i.text)
+      .join("\n");
     const bytes = renderer.page(data.doc, width);
     postMessage(
       {
         bytes,
         width,
         warning,
+        accessibleText,
         height,
         template: JSON.stringify(page.template),
       },

@@ -3,6 +3,7 @@
   --bg: #edf2f8;
   --panel: #fff;
   --line: #d9e1ed;
+  --control: #697d95;
   --text: #243340;
   --blue: #1457ba;
   --selected: #e2efff;
@@ -12,6 +13,7 @@
   --bg: #121920;
   --panel: #202d39;
   --line: #394958;
+  --control: #8796ac;
   --text: #e6eef6;
   --blue: #96c3ff;
   --selected: #264668;
@@ -51,7 +53,7 @@ button,
 input,
 select {
   font: inherit;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control);
   background: var(--panel);
   color: inherit;
   border-radius: 9px;
@@ -126,14 +128,16 @@ nav button {
 small {
   display: block;
   font-weight: 400;
-  opacity: 0.8;
+  opacity: 0.95;
 }
 section {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
-b {
+#note-title {
+  font-size: 1rem;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -225,4 +229,33 @@ button[aria-pressed="true"],
   touch-action: pinch-zoom;
   cursor: crosshair;
   user-select: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+}
+button[aria-pressed="true"]:focus-visible,
+#create:focus-visible,
+#enter:focus-visible {
+  outline-color: var(--panel);
+  outline-offset: -5px;
+}
+#enter:focus-visible {
+  outline-color: white;
+}
+header {
+  flex-wrap: wrap;
+}
+input::placeholder {
+  color: var(--text);
+  opacity: 0.8;
+}
+#tools button {
+  flex-shrink: 0;
+}
+@media (max-height: 460px) {
+  body:has(main:not([hidden])) {
+    min-height: 460px;
+  }
 }

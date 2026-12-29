@@ -1,4 +1,4 @@
-name: Reader
+name: FreeInk Web
 on: pull_request
 permissions:
   contents: read
