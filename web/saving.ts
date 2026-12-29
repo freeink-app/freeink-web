@@ -60,7 +60,9 @@ let edits: Edit[] = [],
   due = 0,
   // Unknown until the browser says whether another tab writes.
   writing: boolean | undefined,
-  release: (() => void) | undefined;
+  release: (() => void) | undefined,
+  // Somebody else's note, from a link.
+  visiting = false;
 const dirty = new Map<string, Place>(),
   history = new Map<string, number>(),
   // Pages with news from elsewhere that wait until nothing is unsaved on them.
@@ -102,8 +104,11 @@ export function status(message?: Label) {
   const last = el("message").dataset.t;
   let shown = message ?? (last === "saved" ? last : undefined);
   if (expired) shown = "expired";
-  else if (failed) shown = failed === "offline" && !pending() ? "away" : failed;
+  else if (isCut() && !pending())
+    shown = failed === "offline" ? "away" : "later";
+  else if (failed) shown = failed;
   else if (leaving) shown = "leaving";
+  else if (visiting) shown = "visiting";
   else if (writing === false) shown = "readonly";
   else if (pending()) shown = "waiting";
   label(el("message"), shown);
@@ -134,6 +139,11 @@ export function acquire(isMine: () => boolean) {
       if (lock) await new Promise<void>((resolve) => (release = resolve));
     })
     .catch(() => {});
+}
+
+export function visit() {
+  visiting = true;
+  status();
 }
 
 function send() {
@@ -371,7 +381,7 @@ export function clear() {
   edits = [];
   later.length = 0;
   for (const map of [dirty, history, waiting]) map.clear();
-  working = leaving = expired = false;
+  working = leaving = expired = visiting = false;
   writing = undefined;
   label(el("message"));
   el("retry").hidden = el("give-up").hidden = el("note-open").hidden = true;

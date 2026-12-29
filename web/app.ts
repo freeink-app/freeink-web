@@ -11,10 +11,14 @@ const IDLE = 1800000,
   OFTEN = 60000;
 const main = document.querySelector("main")!,
   form = el("login") as HTMLFormElement,
+  visitor = el("visit") as HTMLFormElement,
+  address = el("link") as HTMLInputElement,
   lose = el("lose") as HTMLDialogElement;
 let session: { id: number; token: string } | undefined,
   closing = false,
   asking = false,
+  // What is behind the # of a share link that is open. It is a key: only the worker gets it.
+  link = "",
   idle = 0,
   last = 0;
 
@@ -40,7 +44,7 @@ function shade() {
 // The notes, or the sign-in form.
 function show(on: boolean) {
   main.hidden = el("logout").hidden = el("note-title").hidden = !on;
-  form.hidden = on;
+  form.hidden = visitor.hidden = on;
 }
 
 function reset(error?: Label) {
@@ -48,6 +52,9 @@ function reset(error?: Label) {
   disconnect();
   session = undefined;
   closing = asking = false;
+  link = "";
+  main.classList.remove("visiting");
+  label(el("logout").lastElementChild as HTMLElement, "exit");
   manage.close();
   lose.close();
   saving.clear();
@@ -56,12 +63,17 @@ function reset(error?: Label) {
   form.reset();
   show(false);
   label(el("status"));
-  button("enter").disabled = false;
+  button("enter").disabled = button("open-link").disabled = false;
   label(el("login-state"), error);
+  label(el("link-state"));
   el("user").focus();
 }
 function logout() {
   if (!isOn() || closing) return;
+  if (link) {
+    forgetLink();
+    return reset();
+  }
   pages.input.finish();
   if (saving.pending()) {
     main.hidden = el("logout").hidden = el("note-title").hidden = true;
@@ -81,7 +93,7 @@ function logout() {
   idle = setTimeout(() => reset("failed"), 15000);
 }
 function activity() {
-  if (!isOn() || closing) return;
+  if (!isOn() || closing || link) return;
   if (last && Date.now() - last >= IDLE) return logout();
   last = Date.now();
   clearTimeout(idle);
@@ -90,6 +102,7 @@ function activity() {
 
 // Asks for news, or sends again what could not be sent.
 function look() {
+  if (link && saving.isCut() && navigator.onLine) saving.retry();
   if (!session || closing || saving.expired || !navigator.onLine) return;
   if (saving.pending()) {
     if (saving.isCut()) saving.retry();
@@ -119,6 +132,46 @@ const refusals: Record<string, Label> = {
   offline: "unreachable",
   list: "list",
 };
+
+const linkRefusals: Record<string, Label> = {
+  missing: "linkEnded",
+  busy: "tooMany",
+  offline: "unreachable",
+};
+
+const forgetLink = () => history.replaceState(null, "", location.pathname);
+function refuseLink(why: Label) {
+  label(el("link-state"), why);
+  address.focus();
+}
+// Opens the link in the address of this page: /app/#<link>.<key>, as behind /s of the server.
+function visit() {
+  const { hash } = location;
+  if (!hash || hash === link) return;
+  if (isOn() && !link) {
+    forgetLink();
+    return label(el("status"), "linkLater");
+  }
+  reset();
+  if (!/^#[0-9a-f]{32}\.[\w-]{43}$/.test(hash))
+    return refuseLink("linkIncomplete");
+  link = hash;
+  last = 0;
+  const failed = (why: Label) => {
+    reset();
+    refuseLink(why);
+  };
+  connect(
+    (data) => {
+      if (data.signedOut) failed(linkRefusals[data.signedOut] ?? "linkBad");
+      else receive(data);
+    },
+    () => failed("linkBad"),
+  );
+  button("enter").disabled = button("open-link").disabled = true;
+  label(el("link-state"), "wait");
+  post({ link: location.origin + "/s" + hash });
+}
 
 function receive(data: any) {
   if (closing) {
@@ -165,6 +218,13 @@ function receive(data: any) {
 function begin(notes: list.Note[]) {
   show(true);
   label(el("login-state"));
+  if (link) {
+    main.classList.add("visiting");
+    label(el("logout").lastElementChild as HTMLElement, "close");
+    saving.visit();
+    pages.openNote(list.notes[0]);
+    return;
+  }
   label(el("hint"), "pick");
   if (notes.some((n) => n.unreadable)) label(el("status"), "someUnreadable");
   pages.describeAll();
@@ -173,6 +233,16 @@ function begin(notes: list.Note[]) {
   el("search").focus();
 }
 
+visitor.onsubmit = (e) => {
+  e.preventDefault();
+  const [server, secret] = address.value.trim().split("/s#");
+  if (!secret) return refuseLink("linkIncomplete");
+  if (server !== location.origin) return refuseLink("linkElsewhere");
+  visitor.reset();
+  // Without an entry in the history. `visit` does nothing if the link is open.
+  history.replaceState(null, "", "#" + secret);
+  visit();
+};
 form.onsubmit = (e) => {
   e.preventDefault();
   const password = el("password") as HTMLInputElement;
@@ -188,6 +258,7 @@ form.onsubmit = (e) => {
   post({ renew, user, password: password.value });
   password.value = "";
   if (!renew) form.reset();
+  if (location.hash) forgetLink();
   last = 0;
   activity();
 };
@@ -228,7 +299,7 @@ el("dismiss").onclick = () => label(el("status"));
 
 addEventListener("online", look);
 addEventListener("offline", () => {
-  if (session && !closing && !saving.expired) saving.stop("offline");
+  if ((session || link) && !closing && !saving.expired) saving.stop("offline");
 });
 addEventListener("focus", look);
 setInterval(look, OFTEN);
@@ -244,7 +315,7 @@ addEventListener("beforeunload", (e) => {
   e.returnValue = true;
 });
 addEventListener("pagehide", (e) => {
-  if (!isOn()) return;
+  if (!isOn() || link) return;
   // The browser keeps the tab, so what is not saved can still be saved when somebody comes back.
   if (e.persisted && saving.pending()) return logout();
   if (session)
@@ -255,4 +326,6 @@ addEventListener("pagehide", (e) => {
     }).catch(() => {});
   reset();
 });
+addEventListener("hashchange", visit);
 speak(navigator.language.startsWith("vi") ? "vi" : "en");
+visit();

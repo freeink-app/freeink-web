@@ -47,6 +47,31 @@ export const words = {
     "Bạn đã bị đăng xuất và các thay đổi mới nhất chưa được lưu. Hãy đăng nhập lại cùng tài khoản để lưu. Đừng đóng thẻ này.",
   ],
 
+  // Links
+  link: ["Open a shared link", "Mở liên kết chia sẻ"],
+  openLink: ["Open", "Mở"],
+  linkIncomplete: [
+    "This link is not complete. Copy the whole link again, up to the last letter.",
+    "Liên kết này bị thiếu một phần. Hãy chép lại toàn bộ, đến tận chữ cuối cùng.",
+  ],
+  linkElsewhere: [
+    "This link belongs to another server. Open it in FreeInk on your computer.",
+    "Liên kết này thuộc máy chủ khác. Hãy mở trong FreeInk trên máy tính.",
+  ],
+  linkEnded: [
+    "There is nothing behind this link any more. Ask for a new one.",
+    "Liên kết này không còn dùng được. Hãy xin một liên kết mới.",
+  ],
+  linkBad: [
+    "This shared note cannot be shown here. Open the link in FreeInk on your computer.",
+    "Ghi chú được chia sẻ này không hiển thị được ở đây. Hãy mở liên kết trong FreeInk trên máy tính.",
+  ],
+  linkLater: [
+    "To open the shared link, sign out first.",
+    "Để mở liên kết chia sẻ, hãy đăng xuất trước.",
+  ],
+  visiting: ["Shared note, read only", "Ghi chú được chia sẻ, chỉ xem"],
+
   // The state of saving
   waiting: ["Saving…", "Đang lưu…"],
   saved: ["Saved", "Đã lưu"],
@@ -61,6 +86,10 @@ export const words = {
   away: [
     "No connection. FreeInk tries again by itself.",
     "Không có kết nối mạng. FreeInk sẽ tự thử lại.",
+  ],
+  later: [
+    "The server is busy. FreeInk tries again by itself.",
+    "Máy chủ đang bận. FreeInk sẽ tự thử lại.",
   ],
   offline: [
     "No connection. Your latest changes are not saved yet. Keep this tab open. FreeInk tries again by itself.",

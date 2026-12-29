@@ -10,8 +10,8 @@ type Revisions = BTreeMap<(Uuid, Uuid), Revision>;
 /// What the interface does not know yet.
 #[derive(Default)]
 pub(super) struct News {
-    notes: BTreeSet<usize>,
-    pages: BTreeSet<Page>,
+    pub notes: BTreeSet<usize>,
+    pub pages: BTreeSet<Page>,
     /// Saved from here, but not on a server that came back from a backup. They have to go again.
     lost: BTreeSet<Page>,
 }
@@ -31,7 +31,7 @@ fn is_whole(before: &Revisions, new: &Revisions, end: &Changes) -> bool {
 }
 
 impl Note {
-    fn new(id: Uuid) -> Self {
+    pub(super) fn new(id: Uuid) -> Self {
         Self {
             id,
             title: String::new(),
@@ -105,6 +105,9 @@ impl Reader {
     }
 
     pub(super) fn pull(&mut self) -> Result<(), Error> {
+        if let Some(link) = self.api.http.link {
+            return self.pull_link(link);
+        }
         let first = self.seq == 0;
         let some = match self.changes(self.seq) {
             Err(Error::Refused(Problem::Ahead, ..)) => None,

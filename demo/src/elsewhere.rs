@@ -8,7 +8,8 @@ use freeink_sync::api::{Api, Http, Request};
 use freeink_sync::client::Client;
 use freeink_sync::content::{Part, Reader};
 use freeink_sync::crypto::Key;
-use freeink_sync::wire::{MANIFEST, Push};
+use freeink_sync::share::Address;
+use freeink_sync::wire::{Hash, LinkPart, MANIFEST, Push, PutLink};
 use rusqlite::{Connection, params};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -53,6 +54,10 @@ pub fn listen(cloud: &Cloud, address: SocketAddr, concurrent: Vec<Push>) {
             "remove-page-offline" => desktop.write(title, true),
             "titles" => desktop.titles(),
             "delete" => desktop.delete(title),
+            // The same link each time, with the note as it is now.
+            "share" => desktop.share(title),
+            "end" => desktop.end(title),
+            "bad-links" => desktop.bad_links(),
             "sessions" => {
                 let count = |r: &rusqlite::Row| r.get::<_, i64>(0);
                 let count = cloud.db.write(|tx| Ok(tx.query_row(SESSIONS, [], count)?));
@@ -157,6 +162,13 @@ impl Desktop {
     }
 
     fn sync(&mut self) {
+        self.client(|client| {
+            let report = client.sync().unwrap();
+            assert!(report.problem.is_none(), "{:?}", report.problem);
+        });
+    }
+
+    fn client<T>(&mut self, work: impl FnOnce(&mut Client<Notebook, Net>) -> T) -> T {
         let conn = Connection::open(self.dir.path().join("freeink.db")).unwrap();
         let gate = |_, _: Option<&_>| Ok(Box::new(|_| ()) as Release);
         let mut library = Notebook::new(conn, self.key.clone(), Box::new(gate));
@@ -168,8 +180,73 @@ impl Desktop {
             key: &self.key,
             program: "1.33.0",
         };
-        let report = client.sync().unwrap();
-        assert!(report.problem.is_none(), "{:?}", report.problem);
+        work(&mut client)
+    }
+
+    fn address(&self, link: Uuid) -> Value {
+        let server = format!("http://{}", self.api.http.0);
+        json!(Address::new(&server, link, &self.key).unwrap().to_string())
+    }
+
+    /// For the test, the link of a note has the id of the note.
+    fn share(&mut self, title: &str) -> Value {
+        self.sync();
+        let note = self.find(title).parse().unwrap();
+        self.client(|client| client.share(note, note, 7, |_, _| ()))
+            .unwrap();
+        self.address(note)
+    }
+
+    fn end(&mut self, title: &str) -> Value {
+        let note = self.find(title).parse().unwrap();
+        self.api.end_link(note).unwrap();
+        Value::Null
+    }
+
+    /// What no program of ours would send: a Word note without its file, a page that is far larger
+    /// than it looks, and a note with the same page twice.
+    fn bad_links(&mut self) -> Value {
+        let page = Uuid::new_v4();
+        let long = "a".repeat(17 * 1024 * 1024);
+        let empty = json!({"template": "blank", "items": []});
+        let notes = [
+            (
+                json!({"title": "Word", "word": "file", "pages": [page]}),
+                &empty,
+            ),
+            (
+                json!({"title": "Bomb", "pages": [page]}),
+                &json!({"template": "blank", "items": [], "new": long}),
+            ),
+            (json!({"title": "Twice", "pages": [page, page]}), &empty),
+        ];
+        let links = notes.map(|(manifest, doc)| {
+            let link = Uuid::new_v4();
+            let parts = [(MANIFEST, &manifest), (page, doc)].map(|(part, doc)| {
+                let rev = Uuid::new_v4();
+                let key = self.key.of_link(link);
+                let sealed = Part::new(doc.clone(), Default::default(), 0);
+                let sealed = sealed.seal(&key, link, part, rev);
+                let body = sealed.iter().map(|bytes| Hash::of(bytes)).collect();
+                for bytes in sealed {
+                    self.api.put(bytes).unwrap();
+                }
+                LinkPart {
+                    part,
+                    rev,
+                    body,
+                    files: vec![],
+                }
+            });
+            let new = PutLink {
+                note: Uuid::new_v4(),
+                days: 7,
+                parts: parts.into(),
+            };
+            self.api.put_link(link, &new).unwrap();
+            self.address(link)
+        });
+        json!(links)
     }
 
     fn find(&self, title: &str) -> String {

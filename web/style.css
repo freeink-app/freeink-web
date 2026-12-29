@@ -193,7 +193,12 @@ strong {
   font-size: 9px;
   margin-right: 5px;
 }
-#sync:not([data-state="saved"], [data-state="waiting"], [data-state=""]) {
+#sync:not(
+  [data-state="saved"],
+  [data-state="waiting"],
+  [data-state="visiting"],
+  [data-state=""]
+) {
   order: 1;
   flex-basis: 100%;
   display: flex;
@@ -220,9 +225,10 @@ strong {
   flex: 0 1 auto;
 }
 
-#login {
+#login,
+#visit {
   width: min(420px, 94%);
-  margin: auto;
+  margin: auto auto 0;
   padding: 24px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -235,10 +241,15 @@ label {
 label input {
   margin-top: 5px;
 }
+#visit {
+  margin: 12px auto auto;
+  padding: 2px 24px 16px;
+}
 #enter {
   width: 100%;
 }
-#login-state:empty {
+#login-state:empty,
+#link-state:empty {
   display: none;
 }
 #login .muted {
@@ -251,6 +262,16 @@ main {
   grid-template: 100% / 264px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
+}
+main.visiting {
+  display: block;
+}
+main.visiting section {
+  height: 100%;
+}
+.visiting :is(aside, #append, #page-open),
+body:has(.visiting) :is(#back, #note-open) {
+  display: none !important;
 }
 aside {
   display: flex;
@@ -630,7 +651,8 @@ dialog h2 {
   footer [data-t="pageNumber"],
   strong,
   output,
-  body:has(main.open:not([hidden])) :is(#language, #theme, #logout) {
+  body:has(main.open:not([hidden])) :is(#language, #theme),
+  body:has(main.open:not([hidden], .visiting)) #logout {
     display: none;
   }
   #ink button {

@@ -2759,6 +2759,7 @@ dependencies = [
 name = "web-cloud"
 version = "0.0.0"
 dependencies = [
+ "flate2",
  "freeink-core",
  "freeink-sync",
  "getrandom 0.4.4",

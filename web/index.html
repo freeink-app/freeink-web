@@ -80,6 +80,19 @@
       <button id="enter" class="primary" data-t="enter"></button>
       <p class="muted" data-t="trust"></p>
     </form>
+    <form id="visit" autocomplete="off">
+      <label
+        ><span data-t="link"></span
+        ><input
+          id="link"
+          required
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+      /></label>
+      <p id="link-state" role="status"></p>
+      <button id="open-link" data-t="openLink"></button>
+    </form>
     <main hidden>
       <aside>
         <button id="create" class="primary" disabled>

@@ -8,4 +8,4 @@ The owner approved a private trial for a few invited people. Ready for it:
 - [One archive](ADMIN.md#make-the-archive) for the server, the same for the same commit.
 - Tests delete a page on one side while the other writes, both ways round, with the library code of the desktop.
 
-Not deployed from here: the server is prepared separately. The web does not make, list or open share links yet. No physical pen, tablet, screen reader or real HTTPS proxy was tried: see [what is left](AUDIT.md#before-release).
+Not deployed from here: the server is prepared separately. The web [opens share links](DESIGN.md#share-links), but does not make, list or end them yet. No physical pen, tablet, screen reader or real HTTPS proxy was tried: see [what is left](AUDIT.md#before-release).
