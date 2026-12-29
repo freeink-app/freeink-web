@@ -996,10 +996,20 @@ body:has(main.open:not([hidden])) :is(.logo, strong) {
 @media (min-width: 601px) {
   main:not(.open) aside {
     display: grid;
-    grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto;
+    grid-template: auto auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto;
     gap: 12px;
     max-width: 1120px;
     margin: auto;
+  }
+  main:not(.open) #search {
+    grid-column: 2 / -1;
+  }
+  main:not(.open) .which {
+    grid-column: 1 / 3;
+    justify-self: start;
+  }
+  main:not(.open) .view {
+    justify-self: end;
   }
   main:not(.open) nav {
     grid-column: 1 / -1;
@@ -1015,7 +1025,7 @@ body:has(main.open:not([hidden])) :is(.logo, strong) {
 }
 main:not(.open) nav {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--card), 1fr));
   grid-auto-rows: max-content;
   gap: 14px;
   align-content: start;
@@ -1050,7 +1060,7 @@ main:not(.open) .cover {
   display: grid;
   place-content: center;
   flex: none;
-  height: 150px;
+  height: calc(var(--card) * 0.95);
   margin-bottom: 8px;
   overflow: hidden;
   border-bottom: 1px solid var(--line);
@@ -1073,7 +1083,9 @@ main:not(.open) nav .title {
 @media (max-width: 600px) {
   main:not(.open) aside {
     display: grid;
-    grid-template: auto auto auto minmax(0, 1fr) auto / auto auto;
+    grid-template:
+      auto auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr)
+      minmax(0, 1fr);
   }
   main:not(.open) aside > :not(#links-open, #trash-open) {
     grid-column: 1 / -1;
@@ -1167,4 +1179,113 @@ ol {
 }
 li + li {
   margin-top: 6px;
+}
+
+/* How the notes are shown. Beside an open note there is only the plain list. */
+nav {
+  --card: 152px;
+  --row: 44px;
+}
+nav[data-size="0"] {
+  --card: 104px;
+  --row: 0px;
+}
+nav[data-size="2"] {
+  --card: 210px;
+  --row: 72px;
+}
+nav[data-size="3"] {
+  --card: 290px;
+  --row: 110px;
+}
+.view {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.view select {
+  width: auto;
+  border-color: transparent;
+  background: none;
+}
+.view button {
+  padding: 6px 9px;
+  background: none;
+}
+.view :is(button, select):hover {
+  background: var(--hover);
+}
+.view button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--accent);
+}
+#size {
+  width: 92px;
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+main.open :is(.view, .date),
+main:not(.open) nav:not(.rows-view) .date {
+  display: none;
+}
+main:not(.open) nav.rows-view {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+main:not(.open) nav.rows-view button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 170px 120px;
+  align-items: center;
+  padding: 0 14px 0 0;
+  border-radius: 10px;
+}
+main:not(.open) nav.rows-view button:hover {
+  transform: none;
+}
+main:not(.open) nav.rows-view .cover {
+  width: calc(var(--row) * 1.4);
+  height: var(--row);
+  margin: 0;
+  border: 0;
+  border-right: 1px solid var(--line);
+  font-size: 12px;
+}
+main:not(.open) nav.rows-view :is(.title, small) {
+  margin: 0 0 0 14px;
+}
+main:not(.open) nav.rows-view .date {
+  text-align: right;
+}
+main:not(.open) nav.rows-view[data-size="0"] button {
+  min-height: 34px;
+}
+main:not(.open) nav.rows-view[data-size="0"] .cover {
+  visibility: hidden;
+  border: 0;
+}
+@media (max-width: 600px) {
+  main:not(.open) nav.rows-view button {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 4px 10px 4px 0;
+  }
+  main:not(.open) nav.rows-view .cover {
+    grid-row: 1 / 3;
+  }
+  main:not(.open) nav.rows-view .title {
+    grid-column: 2 / 4;
+  }
+  .view select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+main:not(.open) nav :is(.title, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+main:not(.open) nav small {
+  white-space: nowrap;
 }

@@ -99,8 +99,7 @@ fn seed(cloud: &Cloud) -> Vec<Push> {
             3 => "Unknown".into(),
             _ => format!("Note {n:03}"),
         };
-        let mut manifest =
-            json!({"title":title,"pages":pages,"created":0,"folder":if n<4{"School"}else{"Home"}});
+        let mut manifest = json!({"title":title,"pages":pages,"created":n as i64*86_400_000,"folder":if n<4{"School"}else{"Home"}});
         if n == 2 {
             manifest["word"] = json!("sample.docx")
         }

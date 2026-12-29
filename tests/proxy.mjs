@@ -182,8 +182,8 @@ ProxyPassReverse "/v1/" "${backend}v1/"
   await p.keyboard.press("Enter");
   await p.waitForSelector("#search:focus");
   await p.keyboard.type("bài");
-  await p.keyboard.press("Tab");
-  await p.keyboard.press("Tab");
+  // Folders, order, direction, cards, list, size, and then the notes.
+  for (let i = 0; i < 7; i++) await p.keyboard.press("Tab");
   await p.waitForSelector("nav button:focus");
   activate(second);
   assert.ok((await (await check("/app/")).text()).includes(second));

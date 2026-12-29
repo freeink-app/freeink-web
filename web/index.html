@@ -165,7 +165,35 @@
           <select id="folders" data-name="folders"></select
           ><span id="count" class="muted"></span>
         </div>
-        <nav data-name="notes"></nav>
+        <div class="view" role="group" data-name="view">
+          <select id="order" data-name="order">
+            <option value="modified" data-t="byModified"></option>
+            <option value="created" data-t="byCreated"></option>
+            <option value="opened" data-t="byOpened"></option>
+            <option value="name" data-t="byName"></option>
+            <option value="size" data-t="bySize"></option></select
+          ><button id="turn" data-name="turn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3" />
+            </svg></button
+          ><button id="as-cards" data-name="asCards" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+            </svg></button
+          ><button id="as-rows" data-name="asRows" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg></button
+          ><input
+            id="size"
+            type="range"
+            min="0"
+            max="3"
+            value="1"
+            data-name="cardSize"
+          />
+        </div>
+        <nav data-name="notes" data-size="1"></nav>
         <button id="links-open" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -466,6 +494,8 @@
         <dd data-t="guideMoveText"></dd>
         <dt data-t="guideChange"></dt>
         <dd data-t="guideChangeText"></dd>
+        <dt data-t="guideList"></dt>
+        <dd data-t="guideListText"></dd>
         <dt data-t="guideNotes"></dt>
         <dd data-t="guideNotesText"></dd>
         <dt data-t="guideKeys"></dt>

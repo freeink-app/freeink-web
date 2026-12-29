@@ -347,6 +347,7 @@ el("note-title").onclick = () => {
 el("back").onclick = () => {
   pages.input.finish();
   main.classList.remove("open");
+  list.listing();
   const row = document.querySelector<HTMLElement>("nav [aria-current]");
   row?.scrollIntoView({ block: "center" });
   (row ?? el("search")).focus();

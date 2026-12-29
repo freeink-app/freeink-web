@@ -1,5 +1,5 @@
 import { cover, clear as clearCovers, restart } from "./covers.js";
-import { el, t } from "./dom.js";
+import { button, el, root, t } from "./dom.js";
 
 export type Note = {
   index: number;
@@ -9,6 +9,11 @@ export type Note = {
   // Empty after the note was deleted, or if it cannot be shown.
   pages: string[];
   unreadable: boolean;
+  // Milliseconds, or 0 if nobody knows.
+  created: number;
+  modified: number;
+  // Only since somebody signed in: nothing is kept on this computer.
+  opened?: number;
 };
 export let notes: Note[] = [];
 export let selected: Note | undefined;
@@ -24,18 +29,21 @@ export const count = (n: number) =>
 
 // Notes keep their object, so `selected` stays the same one.
 export function take(entries: Note[]) {
-  const first = !notes.length;
   for (const entry of entries) {
     const known = byIndex(entry.index);
-    if (known) Object.assign(known, entry);
-    else if (entry.pages.length) notes.unshift(entry);
+    // The worker does not know the time of what was saved from here.
+    if (known)
+      Object.assign(known, entry, {
+        modified: Math.max(known.modified, entry.modified),
+      });
+    else if (entry.pages.length) notes.push(entry);
   }
-  if (first) notes.sort((a, b) => a.title.localeCompare(b.title));
   notes = notes.filter((n) => n.pages.length || n === selected);
   listing();
 }
 export function select(note?: Note) {
   selected = note;
+  if (note) note.opened = Date.now();
   listing();
 }
 export const folderNames = () => {
@@ -57,6 +65,30 @@ export function clear() {
   el("count").textContent = "";
 }
 
+// Up is what somebody expects first: A before Z, but the newest before the oldest.
+const orders: Record<string, (a: Note, b: Note) => number> = {
+  name: () => 0,
+  modified: (a, b) => b.modified - a.modified,
+  created: (a, b) => b.created - a.created,
+  opened: (a, b) => (b.opened ?? 0) - (a.opened ?? 0),
+  size: (a, b) => b.pages.length - a.pages.length,
+};
+const order = el("order") as HTMLSelectElement,
+  size = el("size") as HTMLInputElement;
+let turned = false;
+function sorted() {
+  const by = orders[order.value];
+  const words = new Intl.Collator(root.lang, { numeric: true });
+  const all = [...notes].sort(
+    (a, b) => by(a, b) || words.compare(name(a), name(b)),
+  );
+  return turned ? all.reverse() : all;
+}
+export function touch(index?: number) {
+  const note = byIndex(index);
+  if (note) note.modified = Date.now();
+}
+
 export function listing() {
   const folder = folders.value || "*";
   folders.replaceChildren(
@@ -74,7 +106,8 @@ export function listing() {
     : undefined;
   nav.replaceChildren();
   restart();
-  for (const n of notes) {
+  const day = new Intl.DateTimeFormat(root.lang, { dateStyle: "medium" });
+  for (const n of sorted()) {
     if (!n.pages.length) continue;
     const place = n.folder ? "/" + n.folder : "-";
     if (folders.value !== "*" && folders.value !== place) continue;
@@ -91,7 +124,11 @@ export function listing() {
     small.textContent =
       (n.word ? "Word" : count(n.pages.length)) +
       (n.folder ? " · " + n.folder : "");
-    row.append(small);
+    const date = document.createElement("small"),
+      time = order.value === "created" ? n.created : n.modified;
+    date.className = "date";
+    if (time) date.textContent = day.format(time);
+    row.append(small, date);
     row.prepend(cover(n));
     if (selected === n) row.setAttribute("aria-current", "true");
     nav.append(row);
@@ -99,4 +136,16 @@ export function listing() {
   }
   el("count").textContent = String(nav.childElementCount);
 }
-search.oninput = folders.onchange = listing;
+search.oninput = folders.onchange = order.onchange = listing;
+button("turn").onclick = () => {
+  turned = !turned;
+  button("turn").ariaPressed = String(turned);
+  listing();
+};
+const views = ["as-cards", "as-rows"];
+for (const id of views)
+  button(id).onclick = () => {
+    nav.classList.toggle("rows-view", id === "as-rows");
+    for (const other of views) button(other).ariaPressed = String(other === id);
+  };
+size.oninput = () => (nav.dataset.size = size.value);

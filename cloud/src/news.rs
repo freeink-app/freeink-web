@@ -40,6 +40,7 @@ impl Note {
             word: false,
             pages: vec![],
             unreadable: false,
+            created: 0.,
         }
     }
     /// Returns `None`, and stays as it is, if this is no manifest that can be shown.
@@ -54,6 +55,7 @@ impl Note {
         self.word = !manifest["word"].is_null();
         self.pages = pages;
         self.unreadable = false;
+        self.created = manifest["created"].as_f64().unwrap_or(0.);
         Some(())
     }
 }
@@ -95,6 +97,9 @@ impl Reader {
     /// A note for the list.
     pub(super) fn entry(&self, index: usize) -> Value {
         let note = &self.notes[index];
+        // A page has no list entry of its own, so the note is as new as its newest part.
+        let parts = (note.id, Uuid::nil())..=(note.id, Uuid::max());
+        let modified = self.revisions.range(parts).map(|(_, r)| r.at).max();
         json!({
             "index": index,
             "title": note.title,
@@ -102,6 +107,8 @@ impl Reader {
             "word": note.word,
             "pages": note.pages,
             "unreadable": note.unreadable,
+            "created": note.created,
+            "modified": modified.unwrap_or(0) * 1000,
         })
     }
 
@@ -195,6 +202,7 @@ impl Reader {
                 self.drafts.remove(&key);
             }
             self.news.pages.insert(key);
+            self.news.notes.insert(index);
         }
         (self.era, self.seq) = (end.era, end.seq);
         Ok(())

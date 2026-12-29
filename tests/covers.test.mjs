@@ -36,14 +36,23 @@ test("the cards show the first page of each note", async (t) => {
   };
 
   await sign(page, server.url);
+  await page.selectOption("#order", "name");
   objects = 0;
   await until(() => ink("Note 010"));
   // Only what is in sight is fetched.
   await page.waitForTimeout(500);
   assert.ok(objects < 40, String(objects));
-  assert.equal(await ink("Note 180"), 0);
-  await card("Note 180").scrollIntoViewIfNeeded();
-  await until(() => ink("Note 180"));
+  const empty = await page
+    .locator("nav button")
+    .evaluateAll((rows) =>
+      rows
+        .filter((row) => row.querySelector("canvas")?.width === 0)
+        .map((row) => row.querySelector(".title").textContent),
+    );
+  assert.ok(empty.length > 100, String(empty.length));
+  const far = empty.findLast((title) => title.startsWith("Note"));
+  await card(far).scrollIntoViewIfNeeded();
+  await until(() => ink(far));
   // A search makes the list anew, but does not lose the pictures.
   const before = await ink("Note 010");
   await page.fill("#search", "Note 010");

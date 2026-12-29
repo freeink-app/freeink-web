@@ -11,7 +11,7 @@ type Cover = {
   large?: boolean;
 };
 const MOST = 80,
-  WIDTH = 260;
+  WIDTH = 300;
 const covers = new Map<number, Cover>(),
   seen = new Set<number>();
 let busy = false;
