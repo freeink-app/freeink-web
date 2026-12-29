@@ -204,7 +204,11 @@ function load() {
     spoiled = false;
     if (!drawn(card)) label(card.firstElementChild as HTMLElement, "wait");
     card.dataset.width = String(card.clientWidth);
-    post({ ...place, width: card.clientWidth * devicePixelRatio });
+    const next = [...wanted]
+      .filter((c) => c instanceof HTMLElement && c !== card)
+      .filter((c) => (c as HTMLElement).dataset.ready === undefined)
+      .map((c) => (c as HTMLElement).dataset.page!);
+    post({ ...place, next, width: card.clientWidth * devicePixelRatio });
     break;
   }
 }

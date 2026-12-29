@@ -3,7 +3,40 @@ import init, { Reader } from "./cloud.js";
 // An object has at most 8 MB, which takes 5 minutes at 28 KB/s. A larger file has several.
 const OBJECT_TIME = 300_000,
   TIME = 60_000;
-let statusCode = 0;
+// The server allows 40 for one account, and there may be other devices.
+const AT_ONCE = 12;
+let statusCode = 0,
+  token = "";
+// Rust asks for one object after the other. Each takes a while to come, so they are brought together
+// before. What is not here `request` gets itself, and it also deals with what went wrong.
+const brought = new Map<string, { done: Promise<void>; bytes?: Uint8Array }>();
+function bring(path: string) {
+  let object = brought.get(path);
+  if (object) return object.done;
+  object = { done: Promise.resolve() };
+  const get = async (it: typeof object) => {
+    try {
+      const answer = await fetch(path, {
+        headers: token ? { Authorization: "Bearer " + token } : {},
+        signal: AbortSignal.timeout(OBJECT_TIME),
+      });
+      if (!answer.ok) throw Error();
+      it.bytes = new Uint8Array(await answer.arrayBuffer());
+    } catch {
+      if (brought.get(path) === it) brought.delete(path);
+    }
+  };
+  brought.set(path, object);
+  return (object.done = get(object));
+}
+async function bringAll(paths: string[]) {
+  const left = paths.values();
+  const some = async () => {
+    for (const path of left) await bring(path);
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, some));
+}
+
 Object.assign(globalThis, {
   request(
     method: string,
@@ -11,6 +44,12 @@ Object.assign(globalThis, {
     token: string,
     body: Uint8Array<ArrayBuffer>,
   ) {
+    const bytes = brought.get(path)?.bytes;
+    if (bytes && method === "GET") {
+      brought.delete(path);
+      statusCode = 200;
+      return bytes;
+    }
     const xhr = new XMLHttpRequest();
     xhr.open(method, path, false);
     xhr.responseType = "arraybuffer";
@@ -26,6 +65,15 @@ Object.assign(globalThis, {
   },
   responseStatus: () => statusCode,
 });
+
+// Begins before anybody signs in.
+let ready: Promise<unknown> | undefined;
+const load = () =>
+  (ready ??= init().catch((error) => {
+    ready = undefined;
+    throw error;
+  }));
+load().catch(() => {});
 
 let username = "";
 let reader: Reader | undefined;
@@ -44,16 +92,37 @@ function broken() {
   current = undefined;
   postMessage({ error: "page" });
 }
+function renderer() {
+  if (decoder) return decoder;
+  decoder = new Worker("./render.js", { type: "module" });
+  decoder.onerror = broken;
+  decoder.onmessage = ({ data }) => {
+    clearTimeout(watchdog);
+    if (data.error) {
+      broken();
+      return;
+    }
+    postMessage(data, { transfer: [data.bytes.buffer] });
+  };
+  return decoder;
+}
+function entered(renewed?: boolean) {
+  const session = JSON.parse(reader!.session());
+  token = session.token;
+  postMessage({ session, renewed });
+}
 const news = () => postMessage({ news: JSON.parse(reader!.refresh()) });
 
 async function signIn(data: { user: string; password: string }) {
   try {
-    await init();
+    await load();
     username = data.user;
     reader = new Reader(username, data.password);
     data.password = "";
-    postMessage({ session: JSON.parse(reader.session()) });
+    entered();
+    await bringAll(reader.ahead());
     news();
+    renderer();
   } catch (error) {
     const signedOut = reader ? "list" : reason(error);
     try {
@@ -67,16 +136,22 @@ async function signIn(data: { user: string; password: string }) {
 
 async function visit(link: string) {
   try {
-    await init();
+    await load();
     reader = Reader.visit(link);
     visiting = true;
+    renderer();
     news();
   } catch (error) {
     postMessage({ signedOut: reason(error) });
   }
 }
 
-function draw(data: { index: number; page: string; width: number }) {
+async function draw(data: {
+  index: number;
+  page: string;
+  width: number;
+  next: string[];
+}) {
   try {
     if (current && currentNote !== data.index) {
       decoder?.terminate();
@@ -84,27 +159,23 @@ function draw(data: { index: number; page: string; width: number }) {
       current = undefined;
     }
     currentNote = data.index;
+    const paths = (page: string) => reader!.page_paths(data.index, page);
+    const mine = paths(data.page),
+      soon = data.next.flatMap(paths);
+    for (const path of brought.keys())
+      if (!mine.includes(path) && !soon.includes(path)) brought.delete(path);
+    const here = bringAll(mine);
+    bringAll(soon);
+    await here;
     const doc = reader!.open(data.index, data.page);
     const id = reader!.pdf_id();
-    const file = id && current !== id ? reader!.pdf_bytes() : undefined;
-    if (!decoder) {
-      decoder = new Worker("./render.js", { type: "module" });
-      decoder.onerror = broken;
-      decoder.onmessage = ({ data }) => {
-        clearTimeout(watchdog);
-        if (data.error) {
-          broken();
-          return;
-        }
-        postMessage(data, { transfer: [data.bytes.buffer] });
-      };
-    }
+    const isNew = id && current !== id;
+    if (isNew) await bringAll(reader!.pdf_paths());
+    const file = isNew ? reader!.pdf_bytes() : undefined;
+    const to = renderer();
     if (id) current = id;
     watchdog = setTimeout(broken, 15000);
-    decoder.postMessage(
-      { doc, file, width: data.width },
-      file ? [file.buffer] : [],
-    );
+    to.postMessage({ doc, file, width: data.width }, file ? [file.buffer] : []);
   } catch (error) {
     const why = reason(error);
     if (why === "offline" || (visiting && why === "busy"))
@@ -120,7 +191,7 @@ function draw(data: { index: number; page: string; width: number }) {
   }
 }
 
-onmessage = async ({ data }) => {
+async function handle(data: any) {
   if (data.logout) {
     decoder?.terminate();
     clearTimeout(watchdog);
@@ -137,7 +208,7 @@ onmessage = async ({ data }) => {
     try {
       if (data.user !== username) throw Error("wrong");
       reader.renew(username, data.password);
-      postMessage({ session: JSON.parse(reader.session()), renewed: true });
+      entered(true);
     } catch (error) {
       postMessage({ refused: reason(error) });
     }
@@ -176,5 +247,10 @@ onmessage = async ({ data }) => {
       postMessage({ deleted: null });
     }
   } else if (data.giveUp) reader.give_up(data.giveUp.index, data.giveUp.page);
-  else draw(data);
+  else await draw(data);
+}
+// One after the other, as they came.
+let last: Promise<void> = Promise.resolve();
+onmessage = ({ data }) => {
+  last = last.catch(() => {}).then(() => handle(data));
 };

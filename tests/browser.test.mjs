@@ -210,12 +210,30 @@ try {
         });
         await page.fill("#user", "demo");
         await page.fill("#password", "made-up-password");
+        // The titles come together, and what was typed stays until the notes are there.
+        let now = 0,
+          most = 0;
+        await page.route("**/v1/objects/*", async (route) => {
+          most = Math.max(most, ++now);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          now--;
+          await route.continue();
+        });
         await click("#enter");
+        assert.equal(await page.inputValue("#user"), "demo");
+        assert.equal(await page.inputValue("#password"), "made-up-password");
         await page.waitForFunction(
           () => document.querySelector("#enter").disabled === false,
         );
         assert.equal(await page.locator("nav button").count(), 0);
         assert.ok(await page.textContent("#login-state"));
+        assert.equal(await page.inputValue("#user"), "demo");
+        await page.unroute("**/v1/changes?*");
+        await click("#enter");
+        await page.waitForSelector("nav button");
+        assert.ok(most > 3, String(most));
+        for (const field of ["#user", "#password"])
+          assert.equal(await page.inputValue(field), "");
       }
       assert.deepEqual(problems, []);
     } finally {

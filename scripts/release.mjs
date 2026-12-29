@@ -43,10 +43,11 @@ for (const [name, data] of assets) {
       throw Error("Published asset mismatch");
   } else writeFileSync(path, data, { flag: "wx" });
 }
-const entry = html
-  .replace('href="style.css"', `href="/app/${id}/style.css"`)
-  .replace('src="app.js"', `src="/app/${id}/app.js"`);
-if (entry.split(id).length !== 3) throw Error("Check entry points");
+const entry = html.replace(
+  /(href|src)="(\w+\.(?:js|css))"/g,
+  `$1="/app/${id}/$2"`,
+);
+if (entry.split(id).length !== 12) throw Error("Check entry points");
 const file = join(root, id + ".html");
 writeFileSync(file + ".tmp", entry);
 renameSync(file + ".tmp", file);

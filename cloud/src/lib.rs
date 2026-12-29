@@ -8,7 +8,7 @@ use freeink_sync::api::{Api, Http, Request};
 use freeink_sync::content::{Part, put_pictures};
 use freeink_sync::crypto::{Key, PIECE};
 use freeink_sync::files::FileRef;
-use freeink_sync::wire::{MANIFEST, PROTOCOL, Problem, Revision};
+use freeink_sync::wire::{Hash, MANIFEST, PROTOCOL, Problem, Revision};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
@@ -27,12 +27,18 @@ struct Net {
     link: Option<Uuid>,
 }
 
+impl Net {
+    fn path(&self, path: String) -> String {
+        match (self.link, path.strip_prefix("/v1/objects/")) {
+            (Some(link), Some(hash)) => format!("/v1/shared/{link}/{hash}"),
+            _ => path,
+        }
+    }
+}
+
 impl Http for Net {
     fn send(&mut self, r: Request) -> Result<(u16, Vec<u8>), String> {
-        let path = match (self.link, r.path.strip_prefix("/v1/objects/")) {
-            (Some(link), Some(hash)) => format!("/v1/shared/{link}/{hash}"),
-            _ => r.path,
-        };
+        let path = self.path(r.path);
         let bytes = request(r.method, &path, r.token.unwrap_or_default(), &r.body)
             .map_err(|_| "Offline")?;
         Ok((responseStatus(), bytes))
@@ -63,6 +69,8 @@ pub struct Reader {
     /// The last content of deleted pages. Somebody may be writing on one.
     gone: BTreeMap<(Uuid, Uuid), Revision>,
     notes: Vec<Note>,
+    /// The list of changes that `ahead` brought for the next `refresh`.
+    ahead: Option<news::List>,
     news: news::News,
     drafts: HashMap<Page, write::Draft>,
     pending: Option<write::Upload>,
@@ -143,11 +151,17 @@ impl Reader {
             revisions: Default::default(),
             gone: Default::default(),
             notes: vec![],
+            ahead: None,
             news: Default::default(),
             drafts: Default::default(),
             pending: None,
             pdf: None,
         }
+    }
+    /// Where the worker can get these objects before they are asked for one by one.
+    fn paths<'a>(&self, objects: impl IntoIterator<Item = &'a Hash>) -> Vec<String> {
+        let path = |hash| self.api.http.path(format!("/v1/objects/{hash}"));
+        objects.into_iter().map(path).collect()
     }
 }
 
@@ -206,6 +220,20 @@ impl Reader {
             Some(part.files.remove(id).ok_or_else(bad)?)
         };
         Ok(part.doc.to_string())
+    }
+    /// The objects that `open` reads first. None if the page is here already.
+    pub fn page_paths(&self, index: usize, page: &str) -> Vec<String> {
+        let Ok(page) = page.parse() else {
+            return vec![];
+        };
+        if self.drafts.contains_key(&(index, page)) {
+            return vec![];
+        }
+        self.paths(self.current((index, page)).iter().flat_map(|r| &r.body))
+    }
+    /// The objects that `pdf_bytes` reads.
+    pub fn pdf_paths(&self) -> Vec<String> {
+        self.paths(self.pdf.iter().flat_map(|f| &f.objects))
     }
     pub fn pdf_id(&self) -> Option<String> {
         self.pdf
