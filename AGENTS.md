@@ -45,3 +45,5 @@ Treat the desktop and Cloud repositories as read-only. Inspect released revision
 Preserve protocol 1, crypto, merge and format. Keep unknown content and warn when incomplete. Never overwrite unreadable data or silently discard pending work. Keep the pen independent of networking, storage and PDF work.
 
 Ask first for upstream changes, a new stage, publication, deployment, another repository, domains, DNS, infrastructure or spending. Work in small commits on a branch. Run `npm run lint && npm test` before each commit. Linux CI must pass before merge. Never force push.
+
+**A Mac for releases.** No job here needs macOS, so do not add one only to use the Mac of the owner. If a release ever needs one, tell the owner first and copy the way of FreeInk desktop (`.github/huys-mac.sh` and "A Mac of our own" in `docs/GITHUB-RELEASES.md` there): start it just before the release, for one job, as the user `freeink-build`, and check afterwards that the runner and the variable `RELEASE_MAC` are gone and the folder of the job in `/private/tmp` is deleted. Never for pull requests, never left running, and nobody approves a pull request of a stranger meanwhile.
