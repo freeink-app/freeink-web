@@ -4,7 +4,7 @@ An online companion to the desktop app: read and write notes of an existing acco
 
 This page says how it works now, and why. Stages 1 to 6 are done and no further stage is planned. The owner approved a private trial for a few invited people. [Before release](AUDIT.md#before-release) lists what is not tested, above all a physical pen. Older measurements and experiments are in the git history of this file.
 
-Baseline: [FreeInk 1.33.0](https://github.com/freeink-app/freeink/tree/f12df02610b79625c24e05c2497bb7b4f713a19c/freeink-rs/crates), [Cloud 0.8.0](https://github.com/freeink-app/freeink-cloud/tree/d942464829c31c11cec9be4642c05514434208c5), [protocol 1](https://github.com/freeink-app/freeink-cloud/blob/d942464829c31c11cec9be4642c05514434208c5/docs/PROTOCOL.md). No changes to protocol, encryption, merging or note format. All measurements are from synthetic data.
+Baseline: [FreeInk 1.33.0](https://github.com/freeink-app/freeink/tree/f12df02610b79625c24e05c2497bb7b4f713a19c/freeink-rs/crates), [Cloud 0.8.0](https://github.com/freeink-app/freeink-cloud/tree/2c52546dd91578f2c7a6eff6beb960634567d10f), [protocol 1](https://github.com/freeink-app/freeink-cloud/blob/2c52546dd91578f2c7a6eff6beb960634567d10f/docs/PROTOCOL.md). No changes to protocol, encryption, merging or note format. All measurements are from synthetic data.
 
 ## Parts
 

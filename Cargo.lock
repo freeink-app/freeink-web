@@ -647,7 +647,7 @@ dependencies = [
 [[package]]
 name = "freeink-cloud"
 version = "0.8.0"
-source = "git+https://github.com/freeink-app/freeink-cloud?rev=d942464829c31c11cec9be4642c05514434208c5#d942464829c31c11cec9be4642c05514434208c5"
+source = "git+https://github.com/freeink-app/freeink-cloud?rev=2c52546dd91578f2c7a6eff6beb960634567d10f#2c52546dd91578f2c7a6eff6beb960634567d10f"
 dependencies = [
  "axum",
  "freeink-sync",
@@ -704,7 +704,7 @@ dependencies = [
 [[package]]
 name = "freeink-library"
 version = "0.8.0"
-source = "git+https://github.com/freeink-app/freeink-cloud?rev=d942464829c31c11cec9be4642c05514434208c5#d942464829c31c11cec9be4642c05514434208c5"
+source = "git+https://github.com/freeink-app/freeink-cloud?rev=2c52546dd91578f2c7a6eff6beb960634567d10f#2c52546dd91578f2c7a6eff6beb960634567d10f"
 dependencies = [
  "freeink-sync",
  "rusqlite",
@@ -730,7 +730,7 @@ dependencies = [
 [[package]]
 name = "freeink-sync"
 version = "0.8.0"
-source = "git+https://github.com/freeink-app/freeink-cloud?rev=d942464829c31c11cec9be4642c05514434208c5#d942464829c31c11cec9be4642c05514434208c5"
+source = "git+https://github.com/freeink-app/freeink-cloud?rev=2c52546dd91578f2c7a6eff6beb960634567d10f#2c52546dd91578f2c7a6eff6beb960634567d10f"
 dependencies = [
  "argon2",
  "base64 0.23.1",
