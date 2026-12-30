@@ -8,6 +8,7 @@
     "rootDir": "web",
     "outDir": "dist",
     "strict": true,
+    "noUnusedLocals": true,
     "noEmitOnError": true
   },
   "include": ["web/*.ts"]

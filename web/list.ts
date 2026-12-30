@@ -12,7 +12,7 @@ export type Note = {
   // Milliseconds, or 0 if nobody knows.
   created: number;
   modified: number;
-  // Only since somebody signed in: nothing is kept on this computer.
+  // Only since the page was loaded: nothing of it is kept on this computer.
   opened?: number;
 };
 export let notes: Note[] = [];
@@ -24,8 +24,7 @@ const nav = document.querySelector("nav")!,
 
 export const name = (n: Note) => n.title || t("untitled");
 export const byIndex = (index?: number) => notes.find((n) => n.index === index);
-export const count = (n: number) =>
-  n + " " + t(n === 1 ? "onePage" : "manyPages");
+const count = (n: number) => n + " " + t(n === 1 ? "onePage" : "manyPages");
 
 // Notes keep their object, so `selected` stays the same one.
 export function take(entries: Note[]) {

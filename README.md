@@ -43,6 +43,6 @@ Use `EDGE=1 npm test` with installed Microsoft Edge instead of Chrome. See the [
 - wasm-bindgen 0.2.131 generates typed glue. getrandom 0.4.4 selects browser randomness for the sync dependency. serde_json 1.0.157 and uuid 1.30.0 are the protocol's own data types.
 - The rendering worker uses hayro 0.10.0 directly for PDF pages, image and base64 for image validation, and Noto Sans Regular from cosmic-text 0.12.1 for Vietnamese. See the [font license](ink/NotoSans-LICENSE).
 - Only the local harness links the AGPL server. Axum 0.8.9 and Tokio 1.55.0 already serve Cloud. tempfile 3.27.0 isolates its database and objects.
-- npm has only development dependencies. TypeScript 5.9.3 checks browser code, Prettier 3.6.2 checks formatting and playwright-core 1.66.1 drives installed Chrome. Linux CI uses Playwright Chromium headless shell 161.0.8219.4 (revision 1260). No browser library or CDN ships with the page.
+- npm has only development dependencies. TypeScript checks browser code, Prettier checks formatting and playwright-core drives installed Chrome. Linux CI uses Playwright's own Chromium headless shell. No browser library or CDN ships with the page.
 
 See [design and measurements](docs/DESIGN.md) and [status](docs/PROGRESS.md). Original web sources are [MIT](LICENSE). The linked test server is local only and subject to [FreeInk Cloud's AGPL-3.0-only](https://github.com/freeink-app/freeink-cloud/blob/d942464829c31c11cec9be4642c05514434208c5/crates/freeink-cloud/Cargo.toml). Do not distribute the harness as an MIT-only server.

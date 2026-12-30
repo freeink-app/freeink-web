@@ -296,30 +296,8 @@ async fn main() {
     let cloud = Arc::new(Cloud::open(config).unwrap());
     let concurrent = seed(&cloud);
     let mut app = http::app(cloud.clone());
-    for name in [
-        "index.html",
-        "style.css",
-        "NotoSans-LICENSE",
-        "app.js",
-        "covers.js",
-        "session.js",
-        "dom.js",
-        "link.js",
-        "list.js",
-        "manage.js",
-        "objects.js",
-        "pages.js",
-        "pen.js",
-        "saving.js",
-        "share.js",
-        "words.js",
-        "worker.js",
-        "render.js",
-        "ink.js",
-        "ink_bg.wasm",
-        "cloud.js",
-        "cloud_bg.wasm",
-    ] {
+    for file in fs::read_dir("dist").unwrap() {
+        let name = file.unwrap().file_name().into_string().unwrap();
         let mime = match name.rsplit('.').next().unwrap() {
             "html" => "text/html; charset=utf-8",
             "css" => "text/css",

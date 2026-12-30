@@ -27,14 +27,14 @@ export type Picked = {
   box: Box;
   only: Words | { image: true } | null;
 };
-export type Look = {
+type Look = {
   color: string;
   width: number;
   shape: string;
   dashed: boolean;
   square: boolean;
 };
-export type Tool = "select" | "text" | "shape";
+type Tool = "select" | "text" | "shape";
 export const isObject = (tool: string): tool is Tool =>
   ["select", "text", "shape"].includes(tool);
 

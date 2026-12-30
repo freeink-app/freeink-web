@@ -34,9 +34,9 @@ const failures = [
   "refused",
 ] as const;
 type Failure = (typeof failures)[number];
-export type Paper = { template: string; landscape: boolean };
+type Paper = { template: string; landscape: boolean };
 // See the same in cloud/src/manage.rs.
-export type Task =
+type Task =
   | { create: Paper & { title: string } }
   | { append: null }
   | { title: string }
@@ -77,9 +77,9 @@ const dirty = new Map<string, Place>(),
   // Pages with news from elsewhere that wait until nothing is unsaved on them.
   waiting = new Map<string, Place>(),
   later: News[] = [];
-export let failed: Failure | undefined,
-  // Signed out after the last save.
-  leaving = false,
+let failed: Failure | undefined;
+// Signed out after the last save.
+export let leaving = false,
   // The session has ended, but the same account can go on.
   expired = false;
 
@@ -113,7 +113,7 @@ function controls() {
   el("retry").hidden = !failed || expired;
   el("give-up").hidden = !(failed || expired) || !pending();
 }
-export function status(message?: Label) {
+function status(message?: Label) {
   const last = el("message").dataset.t;
   let shown = message ?? (last === "saved" ? last : undefined);
   if (expired) shown = "expired";
