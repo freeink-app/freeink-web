@@ -8,7 +8,6 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-flate2 = "=1.2.0"
 serde_json.workspace = true
 freeink-sync.workspace = true
 uuid.workspace = true

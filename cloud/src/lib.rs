@@ -119,7 +119,8 @@ fn read(api: &mut Api<Net>, key: &Key, r: &Revision) -> Result<Part, Error> {
         .map(|&h| api.get(h))
         .collect::<Result<Vec<_>, _>>()?;
     if api.http.link.is_some() {
-        return visit::open(&objects, key, r);
+        let part = Part::open_within(visit::MAX_PAGE, &objects, key, r.note, r.part, r.rev);
+        return part.map(|(part, _)| part);
     }
     Part::open(&objects, &key.of_note(r.note), r.note, r.part, r.rev)
 }
