@@ -106,6 +106,59 @@ try {
   await event("pointerup", "pen", 23, 100, 800);
   await saved();
 
+  // While the pen moves fast, the ink runs a little ahead. When it stops, that goes away without a
+  // lift, and it is never saved.
+  await page.waitForTimeout(600);
+  await page.waitForSelector(canvas);
+  const { sent, ahead, after, rested } = await page
+    .locator(canvas)
+    .evaluate(async (c) => {
+      const box = c.getBoundingClientRect(),
+        by = 816 / box.width,
+        sent = [];
+      const send = (type, x, time) => {
+        const e = new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 24,
+          pointerType: "pen",
+          isPrimary: true,
+          buttons: type === "pointerup" ? 0 : 1,
+          pressure: type === "pointerup" ? 0 : 0.6,
+          clientX: box.left + x,
+          clientY: box.top + 640,
+        });
+        Object.defineProperty(e, "timeStamp", { value: time });
+        if (type !== "pointerup") sent.push([x * by, 640 * by]);
+        c.dispatchEvent(e);
+      };
+      // How far the ink goes past the last point, without half the width of the line.
+      const past = () => {
+        const from = Math.ceil((300 * by + 4) * (c.width / 816));
+        const y = Math.round((640 * c.width) / box.width);
+        const { data } = c.getContext("2d").getImageData(from, y, 60, 1);
+        return data.filter((v, i) => i % 4 === 0 && v < 120).length;
+      };
+      const next = () => new Promise(requestAnimationFrame);
+      for (let i = 0; i <= 20; i++)
+        send(i ? "pointermove" : "pointerdown", 100 + 10 * i, 1000 + 8 * i);
+      const stopped = performance.now();
+      await next();
+      const ahead = past();
+      while (past() && performance.now() - stopped < 2000) await next();
+      const rested = performance.now() - stopped;
+      const after = past();
+      send("pointerup", 300, 2000);
+      return { sent, ahead, after, rested };
+    });
+  console.log("guessed tip gone after ms", Math.round(rested));
+  assert.ok(ahead > 3);
+  assert.equal(after, 0);
+  await saved();
+  const { points } = (await tell("read Note 005")).pages[0].items.at(-1);
+  assert.equal(points.length, sent.length);
+  for (const [i, [x, y]] of sent.entries())
+    assert.ok(Math.hypot(points[i].x - x, points[i].y - y) < 0.01);
+
   // The session of a closed tab ends with the next one, but a tab with something that is not saved
   // only closes after a question.
   assert.equal(await tell("sessions"), 1);

@@ -4,7 +4,7 @@ An online companion to the desktop app: read and write notes of an existing acco
 
 This page says how it works now, and why. Stages 1 to 6 are done and no further stage is planned. The owner approved a private trial for a few invited people. [Before release](AUDIT.md#before-release) lists what is not tested, above all a physical pen. Older measurements and experiments are in the git history of this file.
 
-Baseline: [FreeInk 1.33.0](https://github.com/freeink-app/freeink/tree/f12df02610b79625c24e05c2497bb7b4f713a19c/freeink-rs/crates), [Cloud 0.8.0](https://github.com/freeink-app/freeink-cloud/tree/d942464829c31c11cec9be4642c05514434208c5), [protocol 1](https://github.com/freeink-app/freeink-cloud/blob/d942464829c31c11cec9be4642c05514434208c5/docs/PROTOCOL.md). No changes to protocol, encryption, merging or note format. All measurements are from synthetic data.
+Baseline: [FreeInk 1.39.0](https://github.com/freeink-app/freeink/tree/e881d9fa9f9366f401e7185e28bf6380f8b6848b/freeink-rs/crates), [Cloud 0.8.0](https://github.com/freeink-app/freeink-cloud/tree/d942464829c31c11cec9be4642c05514434208c5), [protocol 1](https://github.com/freeink-app/freeink-cloud/blob/d942464829c31c11cec9be4642c05514434208c5/docs/PROTOCOL.md). No changes to protocol, encryption, merging or note format. All measurements are from synthetic data.
 
 ## Parts
 
@@ -33,6 +33,7 @@ The revisions of FreeInk and Cloud are pinned in the root `Cargo.toml`. Move the
 From [MDN browser-compat-data 8.1.14](https://github.com/mdn/browser-compat-data/tree/v8.1.14/api), not from devices. Module workers need Chromium 80, Firefox 114 or Safari 15.
 
 - **One ordered stream.** `pointermove` with its coalesced events when there are any, otherwise the event itself. Never count a point twice. Predicted points never enter the saved line.
+- **Close to the pen.** As on the desktop, the ink runs up to 8 ms ahead of a moving pen, not through corners, and takes that back when the pen rests for 20 ms. The code that draws it is compiled for speed, the rest for size. In Chrome on the Mac, a frame of a long stroke on a full page at twice the pixels took 4.8 ms at the median and 7.1 ms at p95, with 4× CPU slowdown 10.5 and 23 ms. Before it was 6.0 and 8.9, and 13.2 and 32 ms.
 - **Width.** Pressure and tilt go to the crates of the desktop. Mouse and touch use its simulation of speed. A lift with zero pressure keeps the last width.
 - **Pen buttons.** The side button is usually `buttons` bit 2, the other end bit 32. Drivers can map them to mouse keys, so the eraser is always visible, too.
 - **Pen and finger.** After the first contact of a pen, fingers scroll and zoom until the tab is closed, and an unfinished finger stroke is taken off the page. While the pen is near, and for half a second after it, nothing scrolls. Without a pen a finger draws.

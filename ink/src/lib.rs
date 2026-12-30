@@ -254,6 +254,13 @@ impl Paper {
         });
     }
 
+    /// The hand stopped without lifting: takes the guessed tip back. False if there was none.
+    pub fn rest(&mut self) -> bool {
+        let guessed = !self.stroke.predicted.is_empty();
+        self.stroke.predicted.clear();
+        guessed
+    }
+
     pub fn draw(&mut self, finish: bool) -> Option<String> {
         let (style, color) = (self.style, &self.color);
         let mut result = None;
