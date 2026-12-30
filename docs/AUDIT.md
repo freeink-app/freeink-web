@@ -1,6 +1,6 @@
 # Stage 3 review · 2026-12-29
 
-**Keep private.** Local synthetic tests passed on macOS arm64. Release approval remains open. No production service, user notes, installed library, DNS or live proxy were used.
+**The source is public, the web version is still a private trial.** Local synthetic tests passed on macOS arm64. Approval of a public release remains open. No production service, user notes, installed library, DNS or live proxy were used.
 
 ## Measured workload
 
