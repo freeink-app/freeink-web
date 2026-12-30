@@ -4,6 +4,8 @@ on:
   # Pull requests can use only their own cache and that of main.
   push:
     branches: [main]
+  # update-cloud.yml starts it.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
