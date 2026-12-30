@@ -1,8 +1,8 @@
 # Working on FreeInk Web
 
-Read [DESIGN](docs/DESIGN.md) and [PROGRESS](docs/PROGRESS.md) first. Stop after the approved stage. Use short Vietnamese with the owner and English for code, commits and documentation.
+Read [DESIGN](docs/DESIGN.md) first. Stop after the approved stage. Use short Vietnamese with the owner and English for code, commits and documentation.
 
-When the owner says "continue" or "next stage", read docs/DESIGN.md and docs/PROGRESS.md. That approves exactly the next unfinished stage. Complete it, stop and report.
+When the owner says "continue" or "next stage", read docs/DESIGN.md. That approves exactly the next unfinished stage. Complete it, stop and report.
 
 ## Keep the product small
 
@@ -22,7 +22,7 @@ The web version is for reading and writing notes where FreeInk is not installed,
 - Aim for files under about 600 lines without splitting one job into many tiny files.
 - Fix root causes. Every behavior change needs a regression test. Extend existing tests first and delete redundant ones.
 - Measure before optimizing. Give before and after numbers. Mark a known shortcut with `shortcut: <the limit>, <when to change it>`.
-- Update existing documentation with the code. Keep PROGRESS short until the end of stage 3, then delete it.
+- Update existing documentation with the code.
 - The goal is less unnecessary complexity, not fewer lines of code.
 
 ## Clean up from time to time
