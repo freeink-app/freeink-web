@@ -273,7 +273,8 @@ export function pen(
       moved = false,
       discard = false,
       pressure = 0,
-      done = 0;
+      done = 0,
+      still: ReturnType<typeof setTimeout> | undefined;
     // Takes the ink off the picture along the way since the last time. Without the picture below
     // it waits, and then does the whole way.
     function wipe() {
@@ -350,11 +351,15 @@ export function pen(
         moved = true;
       }
       draw();
+      clearTimeout(still);
+      // As long as on the desktop.
+      if (paper) still = setTimeout(() => paper!.rest() && draw(), 20);
     }
     function finish(p?: PointerEvent) {
       if (p && p.pointerId !== e.pointerId) return;
       if (p?.type === "pointerup") sample(p);
       cancelAnimationFrame(frame);
+      clearTimeout(still);
       if (isPen) {
         quietUntil = performance.now() + 500;
         setTimeout(touches, 510);
