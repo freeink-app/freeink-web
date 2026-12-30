@@ -2,37 +2,13 @@
 //! no account. Whoever made it is a stranger, so everything is checked before memory is used for it.
 
 use super::*;
-use flate2::read::DeflateDecoder;
 use freeink_sync::share::Address;
 use freeink_sync::wire::MAX_LINK_PAGES;
 use std::collections::BTreeSet;
-use std::io;
 
 /// Bytes of a page when it is unpacked, as in `share.rs` of freeink-sync. Parsed, it takes 20 times
 /// the memory.
 pub(super) const MAX_PAGE: u64 = 16 * 1024 * 1024;
-
-/// Opens a part of a link, if it is not too large when unpacked.
-// shortcut: `Part::open` allows 512 MB, so this unpacks twice. Not needed once `open_within` of
-// freeink-sync is public.
-pub(super) fn open(objects: &[Vec<u8>], key: &Key, r: &Revision) -> Result<Part, Error> {
-    let mut packed = vec![];
-    for (n, object) in objects.iter().enumerate() {
-        let mut place = b"part".to_vec();
-        for id in [r.note, r.part, r.rev] {
-            place.extend(id.as_bytes());
-        }
-        place.extend((n as u32).to_be_bytes());
-        place.extend((objects.len() as u32).to_be_bytes());
-        packed.extend(key.open(&place, object)?);
-    }
-    let mut unpacked = io::Read::take(DeflateDecoder::new(&*packed), MAX_PAGE + 1);
-    let size = io::copy(&mut unpacked, &mut io::sink());
-    if !size.is_ok_and(|size| size <= MAX_PAGE) {
-        return Err(Error::Damaged(TOO_LARGE));
-    }
-    Part::open(objects, key, r.note, r.part, r.rev)
-}
 
 impl Reader {
     /// Everything is read before anything changes, as in `pull`.
