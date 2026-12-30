@@ -110,7 +110,7 @@ The page gets the room, and it never moves when a tool is chosen.
 
 ## Safety and sessions
 
-A line under the sign-in button says that whoever runs the site can change the page and so steal a password. “Why?” opens the reason. The signed desktop app stays the stronger choice.
+A line under the sign-in button says that whoever runs the site can change the page and so steal a password. “Why?” opens the reason. The desktop app stays the stronger choice, because its code does not come from the server at every visit. Its downloads are [not signed yet](https://github.com/freeink-app/freeink/blob/main/docs/CODE-SIGNING.md).
 
 | Threat | Control | What remains |
 |---|---|---|
