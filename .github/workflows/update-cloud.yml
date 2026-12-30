@@ -1,0 +1,18 @@
+# Every day: a new release of FreeInk Cloud comes as a pull request that merges itself when CI
+# passed. The work is in the workflow and in `update-cloud.sh` of the desktop repository.
+name: Update FreeInk Cloud
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  update:
+    uses: freeink-app/freeink/.github/workflows/update-cloud.yml@main
+    with:
+      ci: ci.yml

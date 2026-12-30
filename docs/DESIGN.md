@@ -16,7 +16,7 @@ HTML, CSS and TypeScript without a framework, and two Rust modules built from th
 - **Render worker** (`ink`). Draws paper, ink, pictures, shapes and text with the code of the desktop, and PDF pages with hayro. It starts on first use and is ended after 15 s without an answer. A crash there loses no edit.
 - **Window.** The same `ink` module draws the stroke under the pen, on a plain Canvas 2D. The desynchronized hint of the first experiment is not used. Try it if a real pen lags. WebGL, WebGPU and a canvas in a worker showed no gain that would justify them.
 
-The revisions of FreeInk and Cloud are pinned in the root `Cargo.toml`. Move them only after the tests for protocol, images and unknown fields pass. Never vendor a fork.
+The revisions of FreeInk and Cloud are pinned in the root `Cargo.toml`. Move them only after the tests for protocol, images and unknown fields pass. For a release of Cloud, `update-cloud.yml` opens the pull request within a day, and it merges itself when they passed; FreeInk is moved by hand. Never vendor a fork.
 
 **Text** uses Noto Sans Regular for everything, so lines can wrap differently from other fonts. **Word notes** show a line that points to the desktop app: betteroffice 0.8.0 still refuses Wasm, and a viewer with another layout would put the ink in the wrong place.
 
