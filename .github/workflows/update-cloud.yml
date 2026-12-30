@@ -1,5 +1,5 @@
 # Every day: a new release of FreeInk Cloud comes as a pull request that merges itself when CI
-# passed. The work is in the workflow and in `update-cloud.sh` of the desktop repository.
+# passed. GitHub starts CI for it only after somebody clicked "Approve workflows to run". The work is in the workflow and in `update-cloud.sh` of the desktop repository.
 name: Update FreeInk Cloud
 on:
   schedule:
@@ -9,10 +9,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: write
 
 jobs:
   update:
     uses: freeink-app/freeink/.github/workflows/update-cloud.yml@main
-    with:
-      ci: ci.yml
