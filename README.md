@@ -45,4 +45,6 @@ Use `EDGE=1 npm test` with installed Microsoft Edge instead of Chrome. See the [
 - Only the local harness links the AGPL server. Axum 0.8.9 and Tokio 1.55.0 already serve Cloud. tempfile 3.27.0 isolates its database and objects.
 - npm has only development dependencies. TypeScript checks browser code, Prettier checks formatting and playwright-core drives installed Chrome. Linux CI uses Playwright's own Chromium headless shell. No browser library or CDN ships with the page.
 
+Found a problem or want to help? See [contributing](CONTRIBUTING.md). Report security holes [privately](SECURITY.md).
+
 See the [design](docs/DESIGN.md). Original web sources are [MIT](LICENSE). The linked test server is local only and subject to [FreeInk Cloud's AGPL-3.0-only](https://github.com/freeink-app/freeink-cloud/blob/d942464829c31c11cec9be4642c05514434208c5/crates/freeink-cloud/Cargo.toml). Do not distribute the harness as an MIT-only server.
