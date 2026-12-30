@@ -88,11 +88,8 @@ impl Reader {
         copy.count(&content)?;
         // A revision is the same only for the same content, so each copy gets new ones.
         let rev = Uuid::new_v4();
-        let mut body = vec![];
-        for bytes in content.seal(&self.key.of_link(copy.link), copy.link, part, rev) {
-            body.push(Hash::of(&bytes));
-            self.api.put(bytes)?;
-        }
+        let sealed = content.seal(&self.key.of_link(copy.link), copy.link, part, rev);
+        let body = send(&mut self.api, sealed)?;
         let files = content.files.values();
         copy.parts.push(LinkPart {
             part,

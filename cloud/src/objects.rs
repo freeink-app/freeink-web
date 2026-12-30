@@ -303,10 +303,7 @@ impl Reader {
             let count = bytes.len().div_ceil(PIECE);
             let mut objects = vec![];
             for (n, piece) in bytes.chunks(PIECE).enumerate() {
-                let mut place = b"file".to_vec();
-                place.extend((n as u32).to_be_bytes());
-                place.extend((count as u32).to_be_bytes());
-                let sealed = key.seal(&place, piece);
+                let sealed = key.seal(&place(n, count), piece);
                 objects.push(Hash::of(&sealed));
                 self.api.put(sealed)?;
             }

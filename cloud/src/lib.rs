@@ -125,6 +125,24 @@ fn read(api: &mut Api<Net>, key: &Key, r: &Revision) -> Result<Part, Error> {
     Part::open(&objects, &key.of_note(r.note), r.note, r.part, r.rev)
 }
 
+/// Sends the objects of a part and returns their names.
+fn send(api: &mut Api<Net>, sealed: Vec<Vec<u8>>) -> Result<Vec<Hash>, Error> {
+    let mut body = vec![];
+    for bytes in sealed {
+        body.push(Hash::of(&bytes));
+        api.put(bytes)?;
+    }
+    Ok(body)
+}
+
+/// Which piece of a file an object is, as in `files.rs` of freeink-sync, where it is private.
+fn place(n: usize, count: usize) -> Vec<u8> {
+    let mut place = b"file".to_vec();
+    place.extend((n as u32).to_be_bytes());
+    place.extend((count as u32).to_be_bytes());
+    place
+}
+
 fn file(api: &mut Api<Net>, f: &FileRef) -> Result<Vec<u8>, Error> {
     let bad = Error::Damaged("file");
     if f.size == 0
@@ -136,12 +154,8 @@ fn file(api: &mut Api<Net>, f: &FileRef) -> Result<Vec<u8>, Error> {
     }
     let key = Key::from_text(&f.key)?;
     let mut bytes = Vec::with_capacity(f.size as usize);
-    // FileRef::pieces is crate-private. Protocol 1 numbers ordinary file chunks in big endian.
     for (i, h) in f.objects.iter().enumerate() {
-        let mut place = b"file".to_vec();
-        place.extend((i as u32).to_be_bytes());
-        place.extend((f.objects.len() as u32).to_be_bytes());
-        let piece = key.open(&place, &api.get(*h)?)?;
+        let piece = key.open(&place(i, f.objects.len()), &api.get(*h)?)?;
         if piece.len() != (f.size as usize - bytes.len()).min(PIECE) {
             return Err(bad);
         }
