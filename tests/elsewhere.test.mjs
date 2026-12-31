@@ -45,7 +45,7 @@ try {
     await page.waitForSelector("#pen[aria-pressed=true]");
     await line(y);
   };
-  const look = () => page.evaluate(() => dispatchEvent(new Event("focus")));
+  const look = () => page.evaluate(() => aMinuteLater());
   const make = async (name) => {
     await page.click("#create:enabled");
     await page.fill("#name", name);
