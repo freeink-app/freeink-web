@@ -37,8 +37,17 @@ export const launch = (engine = chromium) =>
       : {},
   );
 
+// The page asks for news every minute. In a slow run that came in the middle of a test, so here it
+// happens only when a test calls `aMinuteLater`.
+export async function visit(page, url) {
+  await page.addInitScript(() => {
+    globalThis.setInterval = (work) => (globalThis.aMinuteLater = work);
+  });
+  await page.goto(url);
+}
+
 export async function sign(page, url) {
-  if (url) await page.goto(url);
+  if (url) await visit(page, url);
   await page.fill("#user", "demo");
   await page.fill("#password", "made-up-password");
   await page.click("#enter");

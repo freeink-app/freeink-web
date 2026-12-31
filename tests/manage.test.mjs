@@ -1,6 +1,6 @@
 // Names, folders, papers, pages and deleted notes, and what the desktop app makes of them.
 import assert from "node:assert/strict";
-import { launch, open, sign, start } from "./start.mjs";
+import { launch, open, sign, start, visit } from "./start.mjs";
 
 const { url, tell, stop } = await start();
 const browser = await launch();
@@ -43,7 +43,7 @@ try {
   };
   const template = (name) =>
     page.waitForSelector(`${canvas}[data-template='"${name}"']`);
-  await page.goto(url);
+  await visit(page, url);
   await page.waitForSelector("#login .trial >> text=Trial version");
   await sign(page);
   await page.click("#menu-open");

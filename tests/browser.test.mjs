@@ -152,7 +152,7 @@ try {
         assert.equal(await card.locator("canvas").count(), 0);
       }
       await note("Word");
-      assert.match(await page.textContent("#hint"), /Word/);
+      await page.waitForSelector("#hint[data-t=word]");
       const pdf = performance.now();
       await note("PDF");
       await first.waitFor();
