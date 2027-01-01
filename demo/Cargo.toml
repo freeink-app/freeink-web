@@ -15,5 +15,5 @@ freeink-library.workspace = true
 serde = "=1.0.230"
 rusqlite = { version = "=0.44.0", features = ["fallible_uint"] }
 axum = { version = "=0.8.9", default-features = false }
-tokio = "=1.55.0"
+tokio = "=1.55.1"
 tempfile = "=3.27.0"
